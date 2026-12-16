@@ -56,16 +56,16 @@ class StudioUiTest {
     @Test
     fun quickPresetsAndStudioTabsSwitchCleanly() {
         // Apply Name Badge preset
-        composeRule.onNodeWithText("Name Badge").performScrollTo().performClick()
-        composeRule.onNodeWithText("YOUR NAME").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Name Badge").onFirst().performScrollTo().performClick()
+        composeRule.onAllNodesWithText("YOUR NAME").onFirst().assertIsDisplayed()
 
         // Apply Price Tag preset
-        composeRule.onNodeWithText("Price Tag").performScrollTo().performClick()
-        composeRule.onNodeWithText("$10.00").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Price Tag").onFirst().performScrollTo().performClick()
+        composeRule.onAllNodesWithText("$10.00").onFirst().assertIsDisplayed()
 
         // Apply Wi-Fi QR preset
-        composeRule.onNodeWithText("Wi-Fi QR").performScrollTo().performClick()
-        composeRule.onNodeWithText("GUEST WI-FI").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Wi-Fi QR").onFirst().performScrollTo().performClick()
+        composeRule.onAllNodesWithText("GUEST WI-FI").onFirst().assertIsDisplayed()
 
         // Navigate across Color, Overlay, and History tabs
         composeRule.onNodeWithText("Color").performClick()

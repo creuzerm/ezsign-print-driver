@@ -44,6 +44,14 @@ Print directly from Chrome, Gmail, Docs, or PDF viewers, share images/text/links
 
 ---
 
+## Screenshots
+
+| Studio & Quick Presets (Name Badge) | Price Tag & Color / Dither Controls | Calibration Test Pattern & Badge Tools |
+| :---: | :---: | :---: |
+| ![Studio & Quick Presets](docs/images/studio-preview.png) | ![Price Tag & Color Controls](docs/images/color-dither.png) | ![Calibration Test Pattern](docs/images/calibration-pattern.png) |
+
+---
+
 ## How It Works
 
 ```mermaid
