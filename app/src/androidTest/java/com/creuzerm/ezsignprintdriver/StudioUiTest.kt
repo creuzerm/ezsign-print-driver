@@ -57,23 +57,26 @@ class StudioUiTest {
     fun quickPresetsAndStudioTabsSwitchCleanly() {
         // Apply Name Badge preset
         composeRule.onAllNodesWithText("Name Badge").onFirst().performScrollTo().performClick()
-        composeRule.onAllNodesWithText("YOUR NAME").onFirst().assertIsDisplayed()
+        composeRule.onAllNodesWithText("Name Badge", substring = true).onFirst().assertIsDisplayed()
+        composeRule.onAllNodesWithText("YOUR NAME").onFirst().performScrollTo().assertIsDisplayed()
 
         // Apply Price Tag preset
         composeRule.onAllNodesWithText("Price Tag").onFirst().performScrollTo().performClick()
-        composeRule.onAllNodesWithText("$10.00").onFirst().assertIsDisplayed()
+        composeRule.onAllNodesWithText("Price Tag", substring = true).onFirst().assertIsDisplayed()
+        composeRule.onAllNodesWithText("$10.00").onFirst().performScrollTo().assertIsDisplayed()
 
         // Apply Wi-Fi QR preset
         composeRule.onAllNodesWithText("Wi-Fi QR").onFirst().performScrollTo().performClick()
-        composeRule.onAllNodesWithText("GUEST WI-FI").onFirst().assertIsDisplayed()
+        composeRule.onAllNodesWithText("Wi-Fi QR", substring = true).onFirst().assertIsDisplayed()
+        composeRule.onAllNodesWithText("GUEST WI-FI").onFirst().performScrollTo().assertIsDisplayed()
 
         // Navigate across Color, Overlay, and History tabs
         composeRule.onNodeWithText("Color").performClick()
-        composeRule.onNodeWithText("Dithering Engine").assertIsDisplayed()
-        composeRule.onNodeWithText("Atkinson").assertIsDisplayed()
+        composeRule.onNodeWithText("Dithering Engine").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Atkinson").performScrollTo().assertIsDisplayed()
 
         composeRule.onNodeWithText("Overlay").performClick()
-        composeRule.onNodeWithText("Crisp Post-Dither Overlays").assertIsDisplayed()
+        composeRule.onNodeWithText("Crisp Post-Dither Overlays").performScrollTo().assertIsDisplayed()
 
         composeRule.onNodeWithText("History").performClick()
         composeRule.onNodeWithText("Test Pattern").performScrollTo().performClick()
