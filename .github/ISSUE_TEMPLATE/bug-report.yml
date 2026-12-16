@@ -1,0 +1,50 @@
+name: Bug Report
+description: Report a bug in PrintService, Share handling, image processing, or NFC writing.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: app_version
+    attributes:
+      label: App Version / Source
+      placeholder: e.g., v1.0.1 release APK or local main commit
+    validations:
+      required: true
+  - type: input
+    id: android_version
+    attributes:
+      label: Android Device & OS Version
+      placeholder: e.g., Samsung Galaxy S24, Android 14
+    validations:
+      required: true
+  - type: dropdown
+    id: entry_point
+    attributes:
+      label: Entry Point
+      options:
+        - System Print (PrintService)
+        - Android Share Sheet (ACTION_SEND / ACTION_VIEW)
+        - Passive Tap-to-Read
+        - Standalone Studio / History Re-Flash
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs. Actual Behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error Message / Logcat (Optional)
+      render: shell

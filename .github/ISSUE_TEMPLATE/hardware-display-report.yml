@@ -1,0 +1,58 @@
+name: Hardware Display Verification Report
+description: Report test results or GET INFO TLV output for a physical Santek EZ-Sign display (especially 2.13", 2.9", or 7.5" models).
+title: "[Hardware]: "
+labels: ["hardware-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping verify additional display sizes and firmware revisions!
+        Tip: You can read the hardware metadata without writing to your screen by tapping the **NFC icon** in the top bar (or via **History → Inspect Tag**).
+  - type: dropdown
+    id: display_size
+    attributes:
+      label: Display Size
+      options:
+        - '2.13" (250×122)'
+        - '2.9" (296×128)'
+        - '4.2" (400×300)'
+        - '7.5" (800×480)'
+        - 'Other / Unknown'
+    validations:
+      required: true
+  - type: dropdown
+    id: color_mode
+    attributes:
+      label: Color Mode
+      options:
+        - '4-Color (B/W/Y/R)'
+        - '2-Color (B/W)'
+    validations:
+      required: true
+  - type: input
+    id: phone_model
+    attributes:
+      label: Android Phone & OS Version
+      placeholder: e.g., Pixel 8, Android 14
+    validations:
+      required: true
+  - type: textarea
+    id: inspect_output
+    attributes:
+      label: Inspect Tag (GET INFO) Output
+      description: Paste the Model Match, Device Name (C0), Reported Dimensions (A0), Orientation (A1), and Raw TLV hex. Feel free to redact the last 2 bytes of your UID (C1) if you prefer.
+      placeholder: |
+        Model Match: ...
+        Device Name (C0): ...
+        Reported (A0): ...
+        Orientation (A1): ...
+        Raw TLV: ...
+    validations:
+      required: true
+  - type: textarea
+    id: test_results
+    attributes:
+      label: Write & Calibration Test Pattern Result
+      description: Did the image/test pattern write cleanly? Did you need Flip H, Flip V, or extra rotation? Did Fast LZO1X-1 work?
+    validations:
+      required: true

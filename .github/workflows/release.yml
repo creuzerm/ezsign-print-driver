@@ -1,0 +1,119 @@
+name: Release Attested Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.1)'
+        required: true
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release version
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          VERSION="${TAG#v}"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "${VERSION%%-*}"
+          MAJOR=${MAJOR:-1}
+          MINOR=${MINOR:-0}
+          PATCH=${PATCH:-0}
+          VCODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "vcode=$VCODE" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Decode CI release keystore
+        env:
+          SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          echo "$SIGNING_KEYSTORE_B64" | base64 --decode > "${RUNNER_TEMP}/release.jks"
+
+      - name: Run unit tests and build signed release APK
+        env:
+          SIGNING_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+          SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          ./gradlew testDebugUnitTest assembleRelease \
+            -PversionName="${{ steps.meta.outputs.version }}" \
+            -PversionCode="${{ steps.meta.outputs.vcode }}"
+
+      - name: Remove decoded keystore from runner
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/release.jks"
+
+      - name: Stage release artifacts and checksums
+        run: |
+          mkdir -p dist
+          APK_NAME="ezsign-print-driver-${{ steps.meta.outputs.tag }}-release.apk"
+          cp app/build/outputs/apk/release/app-release.apk "dist/${APK_NAME}"
+          (cd dist && sha256sum "${APK_NAME}" > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+
+      - name: Generate build provenance attestation
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/ezsign-print-driver-${{ steps.meta.outputs.tag }}-release.apk
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          APK_NAME="ezsign-print-driver-${TAG}-release.apk"
+          SHA256=$(awk '{print $1}' dist/SHA256SUMS.txt)
+          cat > dist/RELEASE_NOTES.md <<EOF
+          ### EZ-Sign Print Driver & Studio ${TAG}
+
+          Built and signed directly from this commit inside GitHub Actions.
+
+          > **Security Warning:** Never blindly install random APKs from the internet. Review the source code and build locally with \`./gradlew assembleDebug\`, or verify this binary's cryptographic provenance before installing.
+
+          #### Verify Provenance & Integrity
+          \`\`\`bash
+          gh attestation verify ${APK_NAME} --owner creuzerm
+          \`\`\`
+          - **APK SHA-256:** \`${SHA256}\`
+          - **CI Signing Cert:** \`CN=EZ-Sign Print Driver, O=Open Source, C=US\`
+          - **One-Time Print Setup:** Open **Android Settings → Connections / Connected Devices → Printing** and toggle **Santek EZ-Sign NFC** on.
+          EOF
+
+          gh release create "$TAG" \
+            "dist/${APK_NAME}" \
+            "dist/SHA256SUMS.txt" \
+            --title "${TAG} — CI-Attested Release" \
+            --notes-file dist/RELEASE_NOTES.md

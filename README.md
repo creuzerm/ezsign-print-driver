@@ -44,20 +44,57 @@ Print directly from Chrome, Gmail, Docs, or PDF viewers, share images/text/links
 
 ---
 
+## How It Works
+
+```mermaid
+flowchart LR
+    Print["System Print<br/>(Chrome / Docs / PDF)"] --> Studio["Foreground Studio<br/>(Crop, Color, Dither, QR)"]
+    Share["Android Share Sheet<br/>(Image / Text / URL / PDF)"] --> Studio
+    Tap["Passive Tap-to-Read<br/>(Auto-Detect Display Size)"] --> Studio
+    Studio -->|"Write via NFC (IsoDep)"| Display["Santek EZ-Sign Display<br/>(2.13 / 2.9 / 4.2 / 7.5 in)"]
+```
+
+---
+
 ## Download & Install (Prebuilt APK)
 
 > [!WARNING]
 > **Security Notice — Do Not Blindly Trust Random APKs:**
-> In general, you should **not** download and install unvetted APKs from the internet. Even when source code is public, anyone can compile extra or modified code into a prebuilt binary—there is no cryptographic guarantee that a random downloadable APK matches the published source unless you build it yourself or verify a reproducible build.
+> In general, you should **not** download and install unvetted APKs from the internet. Even when source code is public, anyone can compile extra or modified code into a prebuilt binary—there is no guarantee a random binary matches the published source unless you build it yourself or verify cryptographic provenance.
 >
-> **If you can, review the code and build the APK yourself** using `./gradlew assembleDebug` (see [Building from Source](#building-from-source)).
+> **If you can, review the code and build locally** using `./gradlew assembleDebug` (see [Building from Source](#building-from-source)).
 >
-> A prebuilt debug-signed APK is attached to [GitHub Releases](https://github.com/creuzerm/ezsign-print-driver/releases/latest) purely for convenience—for example, installing quickly on family or secondary phones that don't have an Android build environment set up.
+> Starting with `v1.0.1`, release APKs attached to [GitHub Releases](https://github.com/creuzerm/ezsign-print-driver/releases/latest) are built directly inside GitHub Actions (`.github/workflows/release.yml`), signed with a dedicated PII-free CI key (`CN=EZ-Sign Print Driver, O=Open Source, C=US`), and published with **GitHub Build Provenance Attestations**—provided for easy sideloading on family or secondary devices without a build environment.
 
-1. Download `ezsign-print-driver-v1.0.0-debug.apk` (and optionally verify its SHA-256 against `SHA256SUMS.txt`) from [GitHub Releases](https://github.com/creuzerm/ezsign-print-driver/releases/latest).
-   - *Signing note:* Signed with the standard Android debug certificate (`CN=Android Debug`, no personal signing key or Play Store track). Future updates built with a different key require uninstalling first.
-2. On Android, allow **Install unknown apps** for your browser or file manager when prompted, then install the APK.
-3. Follow the one-time setup below to enable **Santek EZ-Sign NFC** in Android Printing settings.
+1. Download the `*-release.apk` (and `SHA256SUMS.txt`) from [GitHub Releases](https://github.com/creuzerm/ezsign-print-driver/releases/latest). *(If upgrading from `v1.0.0-debug`, uninstall `v1.0.0` first because `v1.0.1+` uses the consistent CI release key.)*
+2. Optional — verify cryptographic provenance and checksum before installing:
+   ```bash
+   gh attestation verify ezsign-print-driver-v1.0.1-release.apk --owner creuzerm
+   ```
+3. On Android, allow **Install unknown apps** for your browser or file manager when prompted, then install the APK.
+4. Follow the one-time setup below to enable **Santek EZ-Sign NFC** in Android Printing settings.
+
+### Automatic Updates via Obtainium
+
+If you use [Obtainium](https://obtainium.imranr.dev/) on Android (great for keeping family phones updated directly from GitHub Releases):
+1. Tap **Add App** and paste `https://github.com/creuzerm/ezsign-print-driver`.
+2. Leave the GitHub source selected and set **Filter APKs by Regular Expression** to `.*-release\.apk$`.
+
+<details>
+<summary>Importable Obtainium JSON config</summary>
+
+```json
+{
+  "id": "com.creuzerm.ezsignprintdriver",
+  "url": "https://github.com/creuzerm/ezsign-print-driver",
+  "author": "creuzerm",
+  "name": "EZ-Sign Print Driver",
+  "preferredApkIndex": 0,
+  "additionalSettings": "{\"apkFilterRegEx\":\".*-release\\\\.apk$\",\"includePrereleases\":false}"
+}
+```
+
+</details>
 
 ---
 
@@ -99,6 +136,8 @@ Print directly from Chrome, Gmail, Docs, or PDF viewers, share images/text/links
 
 - [Product Requirements Document](PRD.md)
 - [Santek EZ-Sign NFC & Android PrintService Technical Specification](docs/SANTEK_EZSIGN_AND_PRINT_DRIVER_SPEC.md)
+- [Contributing Guide](CONTRIBUTING.md)
+- [Security & Verification Policy](SECURITY.md)
 
 ---
 
