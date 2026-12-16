@@ -1,0 +1,154 @@
+package com.creuzerm.ezsignprintdriver.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Nfc
+import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun NfcModalDialog(
+    modal: NfcModalState,
+    isNfcEnabled: Boolean,
+    onOpenNfcSettings: () -> Unit,
+    onAutoRefit: (NfcModalState.MismatchPrompt) -> Unit,
+    onDismiss: () -> Unit
+) {
+    if (modal is NfcModalState.Hidden) return
+
+    AlertDialog(
+        onDismissRequest = {
+            if (modal !is NfcModalState.Writing) onDismiss()
+        },
+        icon = {
+            when (modal) {
+                is NfcModalState.Success -> Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF16A34A), modifier = Modifier.size(36.dp))
+                is NfcModalState.Error -> Icon(Icons.Default.ErrorOutline, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(36.dp))
+                is NfcModalState.MismatchPrompt -> Icon(Icons.Default.WarningAmber, null, tint = Color(0xFFD97706), modifier = Modifier.size(36.dp))
+                else -> Icon(Icons.Default.Nfc, null, tint = Color(0xFFD97706), modifier = Modifier.size(36.dp))
+            }
+        },
+        title = {
+            Text(
+                when (modal) {
+                    is NfcModalState.WaitingForTag -> "Tap & Hold EZ-Sign"
+                    is NfcModalState.Writing -> "Writing to E-Paper"
+                    is NfcModalState.MismatchPrompt -> "Display Mismatch Detected"
+                    is NfcModalState.Success -> "E-Paper Updated!"
+                    is NfcModalState.Error -> "NFC Transfer Failed"
+                    is NfcModalState.InspectWaiting -> "Tap Tag to Inspect"
+                    is NfcModalState.InspectResult -> "Tag Diagnostic Info"
+                    is NfcModalState.Hidden -> ""
+                },
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!isNfcEnabled && modal is NfcModalState.WaitingForTag) {
+                    Text("NFC is turned off on this phone. Enable NFC in Settings, then hold the back of your phone steady against the display.")
+                } else {
+                    when (modal) {
+                        is NfcModalState.WaitingForTag -> {
+                            Text(modal.title, fontWeight = FontWeight.SemiBold)
+                            Text("Hold the back of your phone steady against the Santek EZ-Sign NFC coil. Keep still for ~3s (2-color) or ~28s (4-color) until complete.")
+                        }
+                        is NfcModalState.Writing -> {
+                            Text(modal.stage)
+                            Spacer(Modifier.height(4.dp))
+                            LinearProgressIndicator(
+                                progress = { (modal.percent / 100f).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text("${modal.percent}%", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                            modal.deviceInfo?.let { info ->
+                                if (info.uidHex.isNotBlank()) {
+                                    Text("Tag UID: ${info.uidHex} • ${info.deviceName}", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                        is NfcModalState.MismatchPrompt -> {
+                            val detectedLabel = modal.detected.matchedModel?.displayName
+                                ?: "${modal.detected.reportedWidth}×${modal.detected.reportedHeight} (${modal.detected.bpp}bpp)"
+                            Text("Canvas is sized for ${modal.current.displayName}, but the tapped hardware reported $detectedLabel (UID ${modal.detected.uidHex}).")
+                            Text("Auto-Refit will re-render your design to fit the tapped display so you can tap again cleanly.")
+                        }
+                        is NfcModalState.Success -> {
+                            Text("Completed in ${modal.elapsedSeconds} seconds.")
+                            modal.deviceInfo?.let { info ->
+                                if (info.uidHex.isNotBlank()) {
+                                    Text("UID: ${info.uidHex} • ${info.deviceName}", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                        is NfcModalState.Error -> {
+                            Text(modal.message)
+                            Text("Tip: Remove thick/metal phone cases and keep the display steady against the NFC antenna.", style = MaterialTheme.typography.bodySmall)
+                        }
+                        is NfcModalState.InspectWaiting -> {
+                            Text("Hold your phone against any Santek EZ-Sign display to read its UID, dimensions, color depth, and raw GET INFO TLV bytes.")
+                        }
+                        is NfcModalState.InspectResult -> {
+                            val i = modal.info
+                            Text("Model Match: ${i.matchedModel?.displayName ?: "Unknown"}", fontWeight = FontWeight.SemiBold)
+                            Text("Device Name (C0): ${i.deviceName.ifBlank { "-" }}")
+                            Text("UID (C1): ${i.uidHex.ifBlank { "-" }}")
+                            Text("Reported (A0): ${i.reportedWidth}×${i.reportedHeight}, ${i.bpp} bpp (numColors=0x${"%02X".format(i.numColorsByte)})")
+                            Text("Orientation (A1): ${i.imageOrientation}")
+                            Text("Raw TLV: ${i.rawHex}", style = MaterialTheme.typography.bodySmall)
+                        }
+                        is NfcModalState.Hidden -> Unit
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            when {
+                !isNfcEnabled && modal is NfcModalState.WaitingForTag -> {
+                    Button(onClick = onOpenNfcSettings) { Text("NFC Settings") }
+                }
+                modal is NfcModalState.MismatchPrompt -> {
+                    Button(onClick = { onAutoRefit(modal) }) { Text("Auto-Refit & Retry") }
+                }
+                modal is NfcModalState.Writing -> Unit
+                else -> {
+                    Button(onClick = onDismiss) { Text("Done") }
+                }
+            }
+        },
+        dismissButton = {
+            when (modal) {
+                is NfcModalState.Writing -> {
+                    TextButton(onClick = onDismiss) { Text("Cancel Transfer") }
+                }
+                is NfcModalState.MismatchPrompt -> {
+                    OutlinedButton(onClick = onDismiss) { Text("Cancel") }
+                }
+                else -> Unit
+            }
+        }
+    )
+}

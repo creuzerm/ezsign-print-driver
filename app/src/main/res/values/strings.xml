@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">EZ-Sign Print Driver</string>
+    <string name="print_service_name">Santek EZ-Sign NFC</string>
+</resources>
