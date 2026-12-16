@@ -44,6 +44,23 @@ Print directly from Chrome, Gmail, Docs, or PDF viewers, share images/text/links
 
 ---
 
+## Download & Install (Prebuilt APK)
+
+> [!WARNING]
+> **Security Notice — Do Not Blindly Trust Random APKs:**
+> In general, you should **not** download and install unvetted APKs from the internet. Even when source code is public, anyone can compile extra or modified code into a prebuilt binary—there is no cryptographic guarantee that a random downloadable APK matches the published source unless you build it yourself or verify a reproducible build.
+>
+> **If you can, review the code and build the APK yourself** using `./gradlew assembleDebug` (see [Building from Source](#building-from-source)).
+>
+> A prebuilt debug-signed APK is attached to [GitHub Releases](https://github.com/creuzerm/ezsign-print-driver/releases/latest) purely for convenience—for example, installing quickly on family or secondary phones that don't have an Android build environment set up.
+
+1. Download `ezsign-print-driver-v1.0.0-debug.apk` (and optionally verify its SHA-256 against `SHA256SUMS.txt`) from [GitHub Releases](https://github.com/creuzerm/ezsign-print-driver/releases/latest).
+   - *Signing note:* Signed with the standard Android debug certificate (`CN=Android Debug`, no personal signing key or Play Store track). Future updates built with a different key require uninstalling first.
+2. On Android, allow **Install unknown apps** for your browser or file manager when prompted, then install the APK.
+3. Follow the one-time setup below to enable **Santek EZ-Sign NFC** in Android Printing settings.
+
+---
+
 ## Quick Setup & Usage
 
 1. **Install the App** on an NFC-capable Android device (Android 8.0+ / API 26+).
