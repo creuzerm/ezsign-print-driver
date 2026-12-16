@@ -72,7 +72,9 @@ import com.creuzerm.ezsignprintdriver.protocol.PaletteMode
 import com.creuzerm.ezsignprintdriver.protocol.PigmentColor
 import com.creuzerm.ezsignprintdriver.protocol.ScaleMode
 import com.creuzerm.ezsignprintdriver.render.CardFontStyle
+import com.creuzerm.ezsignprintdriver.render.CardLayoutStyle
 import com.creuzerm.ezsignprintdriver.render.QrKind
+import com.creuzerm.ezsignprintdriver.render.QuickPreset
 import com.creuzerm.ezsignprintdriver.render.SourceMode
 import com.creuzerm.ezsignprintdriver.render.TextAlignOption
 import kotlin.math.roundToInt
@@ -117,6 +119,16 @@ fun SourceAndCropTab(
                 label = { Text("QR Code") },
                 leadingIcon = { Icon(Icons.Default.QrCode2, null, Modifier.size(18.dp)) }
             )
+        }
+
+        Text("Quick Presets", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            QuickPreset.entries.forEach { preset ->
+                AssistChip(
+                    onClick = { viewModel.applyQuickPreset(preset) },
+                    label = { Text(preset.displayName) }
+                )
+            }
         }
 
         // PDF page picker when viewing/printing a multi-page PDF
@@ -596,20 +608,38 @@ private fun HistoryEntryCard(
 private fun TextCardEditor(state: StudioUiState, viewModel: StudioViewModel) {
     val cfg = state.textConfig
     val twoColorOnly = state.targetModel.colorMode.bpp == 1
+    val isPrice = cfg.layoutStyle == CardLayoutStyle.PRICE_TAG
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Card Layout", style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            CardLayoutStyle.entries.forEach { style ->
+                FilterChip(
+                    selected = cfg.layoutStyle == style,
+                    onClick = { viewModel.updateTextConfig { it.copy(layoutStyle = style) } },
+                    label = { Text(style.displayName) }
+                )
+            }
+        }
         OutlinedTextField(
             value = cfg.headerText,
             onValueChange = { v -> viewModel.updateTextConfig { it.copy(headerText = v) } },
-            label = { Text("Header / Tag (Optional)") },
-            singleLine = true,
+            label = { Text(if (isPrice) "Top Tag / Category (Optional)" else "Header / Status (Optional)") },
+            maxLines = 2,
             modifier = Modifier.fillMaxWidth()
         )
         OutlinedTextField(
             value = cfg.bodyText,
             onValueChange = { v -> viewModel.updateTextConfig { it.copy(bodyText = v) } },
-            label = { Text("Sign Message") },
-            minLines = 3,
-            maxLines = 6,
+            label = { Text(if (isPrice) "Item Name / Details" else "Main Sign / Name") },
+            minLines = 2,
+            maxLines = 5,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = cfg.footerText,
+            onValueChange = { v -> viewModel.updateTextConfig { it.copy(footerText = v) } },
+            label = { Text(if (isPrice) "Price (e.g. \$10.00)" else "Subtitle / Footer (Optional)") },
+            singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

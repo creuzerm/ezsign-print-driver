@@ -21,9 +21,13 @@ app/src/main/java/com/creuzerm/ezsignprintdriver/
 - Gradle Wrapper (`8.7`) included in the repository
 
 1. Set `ANDROID_HOME` (or create a local `local.properties` containing `sdk.dir=...`; `local.properties` is git-ignored).
-2. Run all unit tests:
+2. Run unit tests, Android Lint, and UI test compilation:
    ```bash
-   ./gradlew testDebugUnitTest
+   ./gradlew testDebugUnitTest lintDebug compileDebugAndroidTestKotlin
+   ```
+   To run the Jetpack Compose UI tests (`app/src/androidTest/.../StudioUiTest.kt`) on an attached device or emulator:
+   ```bash
+   ./gradlew connectedDebugAndroidTest
    ```
 3. Build the debug APK:
    ```bash
@@ -33,5 +37,5 @@ app/src/main/java/com/creuzerm/ezsignprintdriver/
 ## How You Can Help
 
 - **Verify Other Display Sizes:** The `4.2"` 4-color model has been physically verified on hardware. If you own a `2.13"`, `2.9"`, `7.5"`, or 2-color Santek EZ-Sign display, please open a **Hardware Display Verification Report** issue with your **Inspect Tag** (`GET INFO`) output and test-pattern behavior.
-- **Keep PRs Focused & Tested:** Add or update unit tests in `app/src/test/java/com/creuzerm/ezsignprintdriver/EzSignProtocolTest.kt` for any protocol, orientation, or quantization changes.
+- **Keep PRs Focused & Tested:** Add or update unit tests in `app/src/test/java/com/creuzerm/ezsignprintdriver/EzSignProtocolTest.kt` and Compose UI tests in `app/src/androidTest/java/com/creuzerm/ezsignprintdriver/StudioUiTest.kt`. GitHub Actions automatically runs unit tests, lint, and Android 14 emulator UI tests on every PR.
 - **No Secrets or Personal Data:** Never commit keystores, APKs, `local.properties`, device UIDs, or personal assets.

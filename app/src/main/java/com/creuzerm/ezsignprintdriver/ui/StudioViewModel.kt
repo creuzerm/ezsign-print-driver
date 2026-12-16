@@ -26,13 +26,18 @@ import com.creuzerm.ezsignprintdriver.protocol.EzSignDisplayModel
 import com.creuzerm.ezsignprintdriver.protocol.EzSignProtocol
 import com.creuzerm.ezsignprintdriver.protocol.EzSignSizeFamily
 import com.creuzerm.ezsignprintdriver.protocol.OverlayConfig
+import com.creuzerm.ezsignprintdriver.protocol.PigmentColor
 import com.creuzerm.ezsignprintdriver.render.CanvasComposer
+import com.creuzerm.ezsignprintdriver.render.CardFontStyle
+import com.creuzerm.ezsignprintdriver.render.CardLayoutStyle
 import com.creuzerm.ezsignprintdriver.render.ComposedCanvasResult
 import com.creuzerm.ezsignprintdriver.render.PdfPageExtractor
 import com.creuzerm.ezsignprintdriver.render.QrCardConfig
 import com.creuzerm.ezsignprintdriver.render.QrKind
 import com.creuzerm.ezsignprintdriver.render.QrPayloadHelper
+import com.creuzerm.ezsignprintdriver.render.QuickPreset
 import com.creuzerm.ezsignprintdriver.render.SourceMode
+import com.creuzerm.ezsignprintdriver.render.TextAlignOption
 import com.creuzerm.ezsignprintdriver.render.TextCardConfig
 import com.creuzerm.ezsignprintdriver.render.TransformState
 import kotlinx.coroutines.Dispatchers
@@ -164,6 +169,142 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setSourceMode(mode: SourceMode) {
         _uiState.update { it.copy(sourceMode = mode) }
+        scheduleRender(immediate = true)
+    }
+
+    fun applyQuickPreset(preset: QuickPreset) {
+        _uiState.update { s ->
+            when (preset) {
+                QuickPreset.NAME_BADGE -> s.copy(
+                    sourceMode = SourceMode.TEXT_CARD,
+                    sourceLabel = "Name Badge",
+                    textConfig = TextCardConfig(
+                        layoutStyle = CardLayoutStyle.NAME_BADGE,
+                        headerText = "HELLO\nMY NAME IS",
+                        bodyText = "YOUR NAME",
+                        footerText = "Title / Team",
+                        fontStyle = CardFontStyle.SANS_BOLD,
+                        alignment = TextAlignOption.CENTER,
+                        autoSize = true,
+                        backgroundColor = PigmentColor.WHITE,
+                        textColor = PigmentColor.BLACK,
+                        accentColor = PigmentColor.RED,
+                        showBorder = true
+                    )
+                )
+                QuickPreset.DESK_NAMEPLATE -> s.copy(
+                    sourceMode = SourceMode.TEXT_CARD,
+                    sourceLabel = "Desk Nameplate",
+                    textConfig = TextCardConfig(
+                        layoutStyle = CardLayoutStyle.DESK_NAMEPLATE,
+                        headerText = "ROLE / DEPARTMENT",
+                        bodyText = "YOUR NAME",
+                        footerText = "Room / Desk",
+                        fontStyle = CardFontStyle.SERIF_BOLD,
+                        alignment = TextAlignOption.CENTER,
+                        autoSize = true,
+                        backgroundColor = PigmentColor.WHITE,
+                        textColor = PigmentColor.BLACK,
+                        accentColor = PigmentColor.RED,
+                        showBorder = true
+                    )
+                )
+                QuickPreset.PRICE_TAG -> s.copy(
+                    sourceMode = SourceMode.TEXT_CARD,
+                    sourceLabel = "Price Tag",
+                    textConfig = TextCardConfig(
+                        layoutStyle = CardLayoutStyle.PRICE_TAG,
+                        headerText = "FOR SALE",
+                        bodyText = "ITEM NAME\nDetails or size",
+                        footerText = "$10.00",
+                        fontStyle = CardFontStyle.SANS_BOLD,
+                        alignment = TextAlignOption.CENTER,
+                        autoSize = true,
+                        backgroundColor = PigmentColor.WHITE,
+                        textColor = PigmentColor.BLACK,
+                        accentColor = PigmentColor.RED,
+                        showBorder = true
+                    )
+                )
+                QuickPreset.SALE_TAG -> s.copy(
+                    sourceMode = SourceMode.TEXT_CARD,
+                    sourceLabel = "Sale Tag",
+                    textConfig = TextCardConfig(
+                        layoutStyle = CardLayoutStyle.PRICE_TAG,
+                        headerText = "SPECIAL OFFER",
+                        bodyText = "FEATURED ITEM\nDetails or qty",
+                        footerText = "$25",
+                        fontStyle = CardFontStyle.SANS_BOLD,
+                        alignment = TextAlignOption.CENTER,
+                        autoSize = true,
+                        backgroundColor = PigmentColor.WHITE,
+                        textColor = PigmentColor.BLACK,
+                        accentColor = PigmentColor.AMBER,
+                        showBorder = true
+                    )
+                )
+                QuickPreset.MEETING_BUSY -> s.copy(
+                    sourceMode = SourceMode.TEXT_CARD,
+                    sourceLabel = "In a Meeting",
+                    textConfig = TextCardConfig(
+                        layoutStyle = CardLayoutStyle.STATUS_SIGN,
+                        headerText = "IN A MEETING",
+                        bodyText = "Do Not Disturb",
+                        footerText = "Back Soon",
+                        fontStyle = CardFontStyle.SANS_BOLD,
+                        alignment = TextAlignOption.CENTER,
+                        autoSize = true,
+                        backgroundColor = PigmentColor.WHITE,
+                        textColor = PigmentColor.BLACK,
+                        accentColor = PigmentColor.RED,
+                        showBorder = true
+                    )
+                )
+                QuickPreset.MEETING_OPEN -> s.copy(
+                    sourceMode = SourceMode.TEXT_CARD,
+                    sourceLabel = "Available Sign",
+                    textConfig = TextCardConfig(
+                        layoutStyle = CardLayoutStyle.STATUS_SIGN,
+                        headerText = "AVAILABLE",
+                        bodyText = "Welcome — Come On In",
+                        footerText = "",
+                        fontStyle = CardFontStyle.SANS_BOLD,
+                        alignment = TextAlignOption.CENTER,
+                        autoSize = true,
+                        backgroundColor = PigmentColor.WHITE,
+                        textColor = PigmentColor.BLACK,
+                        accentColor = PigmentColor.BLACK,
+                        showBorder = true
+                    )
+                )
+                QuickPreset.BOOTH_QR -> s.copy(
+                    sourceMode = SourceMode.QR_CARD,
+                    sourceLabel = "Scan / Info QR",
+                    qrConfig = s.qrConfig.copy(
+                        kind = QrKind.URL,
+                        title = "SCAN FOR INFO",
+                        subtitle = "Catalog • Pricing • Info",
+                        backgroundColor = PigmentColor.WHITE,
+                        qrColor = PigmentColor.BLACK,
+                        accentColor = PigmentColor.RED,
+                        showBorder = true
+                    )
+                )
+                QuickPreset.WIFI_QR -> s.copy(
+                    sourceMode = SourceMode.QR_CARD,
+                    sourceLabel = "Wi-Fi QR",
+                    qrConfig = s.qrConfig.copy(
+                        kind = QrKind.WIFI,
+                        title = "GUEST WI-FI",
+                        subtitle = "Scan to Connect",
+                        backgroundColor = PigmentColor.WHITE,
+                        qrColor = PigmentColor.BLACK,
+                        accentColor = PigmentColor.BLACK,
+                        showBorder = true
+                    )
+                )
+            }
+        }
         scheduleRender(immediate = true)
     }
 

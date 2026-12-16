@@ -27,7 +27,7 @@ Print directly from Chrome, Gmail, Docs, or PDF viewers, share images/text/links
   - Spectrally calibrated CIELAB matching for 4-color pigments (`Black`, `White`, `Yellow/Amber`, `Red`) and 2-color (`Black`, `White`).
   - 4 dithering kernels: `None (Crisp)`, `Floyd-Steinberg`, `Atkinson`, and `Bayer 4×4`.
   - Palette locks (`4-Color`, `B/W/Red`, `B/W/Yellow`, `B/W Only`), **Duotone** ink/paper color remap, Brightness, Contrast, Saturation, Red Boost, Yellow Boost, Invert, **Auto-Invert Dark Mode Screenshots**, and **Whiten Light Gray Paper** cleanup.
-- **QR Code Studio & Post-Dither Overlays:** Built-in ZXing QR generator (`URL`, `Wi-Fi`, `Contact/vCard`, `Plain Text`) plus optional Top/Bottom Title Banners, Frame Borders, and Corner QR Stamps composited post-dither so text and QR modules stay sharp.
+- **QR Code Studio, Quick Presets & Post-Dither Overlays:** Built-in ZXing QR generator (`URL`, `Wi-Fi`, `Contact/vCard`, `Plain Text`), one-tap **Quick Presets** with dedicated layouts (**Name Badge**, **Desk Nameplate**, **Price Tag**, **Sale Tag**, **In a Meeting**, **Available**, **Scan / Info QR**, **Wi-Fi QR** — built with broad, adaptable placeholders for booths, markets, fairs, and offices), plus optional Top/Bottom Title Banners, Frame Borders, and Corner QR Stamps composited post-dither so text and QR modules stay sharp.
 - **Per-Badge Calibration & 1-Tap Re-Flash History:** Keys physical tags by their `C1` hardware UID (`GET INFO`) to remember custom labels, horizontal/vertical flip overrides, and compression mode (`Safe Literal` vs `Fast LZO1X-1`), paired with a 1-tap Calibration Test Pattern and local history shelf.
 - **Responsive UI:** Single-pane compact layout on standard phones (`< 600dp`) and dual-pane layout on foldables and tablets (`>= 600dp`).
 
@@ -69,16 +69,26 @@ flowchart LR
 1. Download the `*-release.apk` (and `SHA256SUMS.txt`) from [GitHub Releases](https://github.com/creuzerm/ezsign-print-driver/releases/latest). *(If upgrading from `v1.0.0-debug`, uninstall `v1.0.0` first because `v1.0.1+` uses the consistent CI release key.)*
 2. Optional — verify cryptographic provenance and checksum before installing:
    ```bash
-   gh attestation verify ezsign-print-driver-v1.0.1-release.apk --owner creuzerm
+   gh attestation verify ezsign-print-driver-v1.0.2-release.apk --owner creuzerm
    ```
 3. On Android, allow **Install unknown apps** for your browser or file manager when prompted, then install the APK.
 4. Follow the one-time setup below to enable **Santek EZ-Sign NFC** in Android Printing settings.
 
 ### Automatic Updates via Obtainium
 
-If you use [Obtainium](https://obtainium.imranr.dev/) on Android (great for keeping family phones updated directly from GitHub Releases):
-1. Tap **Add App** and paste `https://github.com/creuzerm/ezsign-print-driver`.
-2. Leave the GitHub source selected and set **Filter APKs by Regular Expression** to `.*-release\.apk$`.
+[Obtainium](https://obtainium.imranr.dev/) is a free, open-source Android app ([GitHub](https://github.com/ImranR98/Obtainium) • [Obtainium Releases](https://github.com/ImranR98/Obtainium/releases)) that tracks GitHub Releases directly and lets you install and update apps without Google Play or manual browser downloads.
+
+> *Note: This project is **not affiliated** with Obtainium; Obtainium is mentioned purely as a convenient third-party update tool.*
+
+**How to set up Obtainium:**
+1. Install **Obtainium** on your Android phone from [obtainium.imranr.dev](https://obtainium.imranr.dev/) or [ImranR98/Obtainium Releases](https://github.com/ImranR98/Obtainium/releases).
+2. Open Obtainium, tap **Add App**, and paste this repository URL:
+   `https://github.com/creuzerm/ezsign-print-driver`
+3. Under GitHub options, set **Filter APKs by Regular Expression** to:
+   `.*-release\.apk$`
+4. Tap **Add**, then **Install** (or **Update** whenever a new tagged release is published).
+
+Alternatively, use Obtainium's **Import / Export → Import Config** with the JSON snippet below:
 
 <details>
 <summary>Importable Obtainium JSON config</summary>

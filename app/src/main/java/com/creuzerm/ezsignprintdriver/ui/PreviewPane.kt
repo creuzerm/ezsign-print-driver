@@ -184,7 +184,7 @@ fun PreviewPane(
                         color = Color.Black.copy(alpha = 0.68f),
                         shape = RoundedCornerShape(6.dp),
                         modifier = Modifier
-                            .align(Alignment.BottomStart)
+                            .align(Alignment.BottomCenter)
                             .padding(6.dp)
                     ) {
                         Text(
@@ -221,9 +221,12 @@ fun PreviewPane(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Icon(
                     imageVector = Icons.Default.Compare,
                     contentDescription = null,
@@ -233,12 +236,13 @@ fun PreviewPane(
                 Spacer(Modifier.width(4.dp))
                 Text(
                     text = if (state.sourceMode == SourceMode.IMAGE || state.sourceMode == SourceMode.PDF) {
-                        "Pinch/drag to frame • Hold to compare"
+                        "Pinch/drag • Hold to compare"
                     } else {
-                        "Hold preview to compare original"
+                        "Hold preview to compare"
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
                 )
             }
 
@@ -252,7 +256,7 @@ fun PreviewPane(
                 ) {
                     Icon(Icons.Default.Nfc, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Write via NFC", fontWeight = FontWeight.Bold)
+                    Text("Write via NFC", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                 }
             }
         }

@@ -65,9 +65,30 @@ data class TransformState(
     val marginColor: PigmentColor = PigmentColor.WHITE
 )
 
+enum class CardLayoutStyle(val displayName: String) {
+    STANDARD("Standard"),
+    NAME_BADGE("Name Badge"),
+    DESK_NAMEPLATE("Nameplate"),
+    STATUS_SIGN("Status Sign"),
+    PRICE_TAG("Price Tag")
+}
+
+enum class QuickPreset(val displayName: String) {
+    NAME_BADGE("Name Badge"),
+    DESK_NAMEPLATE("Desk Nameplate"),
+    PRICE_TAG("Price Tag"),
+    SALE_TAG("Sale Tag"),
+    MEETING_BUSY("In a Meeting"),
+    MEETING_OPEN("Available"),
+    BOOTH_QR("Scan / Info QR"),
+    WIFI_QR("Wi-Fi QR")
+}
+
 data class TextCardConfig(
+    val layoutStyle: CardLayoutStyle = CardLayoutStyle.STANDARD,
     val headerText: String = "",
     val bodyText: String = "Hello from\nEZ-Sign Print Driver!",
+    val footerText: String = "",
     val fontStyle: CardFontStyle = CardFontStyle.SERIF_BOLD,
     val alignment: TextAlignOption = TextAlignOption.CENTER,
     val autoSize: Boolean = true,
@@ -289,6 +310,13 @@ object CanvasComposer {
         canvas.drawText("Pick Image, PDF, Text or QR", w / 2f, h / 2f, paint)
     }
 
+    private fun contrastOn(fill: PigmentColor): PigmentColor {
+        return when (fill) {
+            PigmentColor.WHITE, PigmentColor.AMBER -> PigmentColor.BLACK
+            PigmentColor.BLACK, PigmentColor.RED -> PigmentColor.WHITE
+        }
+    }
+
     private fun drawTextCard(
         canvas: Canvas,
         w: Int,
@@ -303,6 +331,26 @@ object CanvasComposer {
         if (accent == bg) accent = fg
 
         canvas.drawColor(bg.argb)
+
+        when (cfg.layoutStyle) {
+            CardLayoutStyle.NAME_BADGE -> {
+                drawNameBadgeCard(canvas, w, h, cfg, bg, fg, accent)
+                return
+            }
+            CardLayoutStyle.DESK_NAMEPLATE -> {
+                drawNameplateCard(canvas, w, h, cfg, bg, fg, accent)
+                return
+            }
+            CardLayoutStyle.STATUS_SIGN -> {
+                drawStatusBannerCard(canvas, w, h, cfg, bg, fg, accent)
+                return
+            }
+            CardLayoutStyle.PRICE_TAG -> {
+                drawPriceTagCard(canvas, w, h, cfg, bg, fg, accent)
+                return
+            }
+            CardLayoutStyle.STANDARD -> Unit
+        }
 
         val pad = max(8, (min(w, h) * 0.05f).roundToInt())
         if (cfg.showBorder) {
@@ -336,12 +384,365 @@ object CanvasComposer {
             topY += 6f
         }
 
+        val footerReserve = if (cfg.footerText.isNotBlank()) (min(w, h) * 0.12f).coerceIn(18f, 36f) else 0f
         val availW = (w - pad * 2.2f).roundToInt().coerceAtLeast(32)
-        val availH = (h - topY - pad).roundToInt().coerceAtLeast(24)
-        val text = cfg.bodyText.ifBlank { " " }
+        val availH = (h - topY - pad - footerReserve).roundToInt().coerceAtLeast(24)
+        drawAutoFittedText(canvas, cfg.bodyText.ifBlank { " " }, cfg, fg.argb, (w - availW) / 2f, topY, availW, availH)
 
+        if (cfg.footerText.isNotBlank()) {
+            val fp = Paint().apply {
+                color = accent.argb
+                textAlign = Paint.Align.CENTER
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                textSize = (footerReserve * 0.6f).coerceIn(10f, 22f)
+                isAntiAlias = false
+            }
+            canvas.drawText(cfg.footerText.trim(), w / 2f, h - pad - 4f, fp)
+        }
+    }
+
+    private fun drawNameBadgeCard(
+        canvas: Canvas,
+        w: Int,
+        h: Int,
+        cfg: TextCardConfig,
+        bg: PigmentColor,
+        fg: PigmentColor,
+        accent: PigmentColor
+    ) {
+        val headerH = (h * 0.28f).coerceIn(28f, h * 0.34f)
+        val footerH = (h * 0.13f).coerceIn(14f, h * 0.18f)
+        val fillPaint = Paint().apply { color = accent.argb; style = Paint.Style.FILL; isAntiAlias = false }
+        canvas.drawRect(0f, 0f, w.toFloat(), headerH, fillPaint)
+        canvas.drawRect(0f, h - footerH, w.toFloat(), h.toFloat(), fillPaint)
+
+        if (cfg.showBorder) {
+            val border = Paint().apply {
+                color = accent.argb
+                style = Paint.Style.STROKE
+                strokeWidth = max(3f, min(w, h) * 0.015f)
+                isAntiAlias = false
+            }
+            canvas.drawRect(1.5f, 1.5f, w - 1.5f, h - 1.5f, border)
+        }
+
+        val onAccent = contrastOn(accent).argb
+        val headerLabel = cfg.headerText.ifBlank { "HELLO\nMY NAME IS" }.trim().uppercase()
+        drawBlockTextCentered(
+            canvas = canvas,
+            text = headerLabel,
+            colorArgb = onAccent,
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD),
+            left = 10f,
+            top = 4f,
+            availW = (w - 20).coerceAtLeast(32),
+            availH = (headerH - 8f).roundToInt().coerceAtLeast(16),
+            alignment = Layout.Alignment.ALIGN_CENTER
+        )
+
+        val padX = max(12, (w * 0.06f).roundToInt())
+        val midTop = headerH + 6f
+        val midH = (h - headerH - footerH - 12f).roundToInt().coerceAtLeast(24)
+        drawAutoFittedText(
+            canvas = canvas,
+            text = cfg.bodyText.ifBlank { "YOUR NAME" },
+            cfg = cfg,
+            colorArgb = fg.argb,
+            left = padX.toFloat(),
+            top = midTop,
+            availW = (w - padX * 2).coerceAtLeast(32),
+            availH = midH
+        )
+
+        if (cfg.footerText.isNotBlank()) {
+            drawBlockTextCentered(
+                canvas = canvas,
+                text = cfg.footerText.trim(),
+                colorArgb = onAccent,
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD),
+                left = 10f,
+                top = h - footerH + 2f,
+                availW = (w - 20).coerceAtLeast(32),
+                availH = (footerH - 4f).roundToInt().coerceAtLeast(12),
+                alignment = Layout.Alignment.ALIGN_CENTER
+            )
+        }
+    }
+
+    private fun drawNameplateCard(
+        canvas: Canvas,
+        w: Int,
+        h: Int,
+        cfg: TextCardConfig,
+        bg: PigmentColor,
+        fg: PigmentColor,
+        accent: PigmentColor
+    ) {
+        val pad = max(8, (min(w, h) * 0.045f).roundToInt())
+        if (cfg.showBorder) {
+            val outer = Paint().apply {
+                color = accent.argb
+                style = Paint.Style.STROKE
+                strokeWidth = max(3f, min(w, h) * 0.018f)
+                isAntiAlias = false
+            }
+            canvas.drawRect(pad / 2f, pad / 2f, w - pad / 2f, h - pad / 2f, outer)
+            val inner = Paint().apply {
+                color = fg.argb
+                style = Paint.Style.STROKE
+                strokeWidth = 1.5f
+                isAntiAlias = false
+            }
+            canvas.drawRect(pad * 0.9f, pad * 0.9f, w - pad * 0.9f, h - pad * 0.9f, inner)
+        }
+
+        val headerReserve = if (cfg.headerText.isNotBlank()) (h * 0.18f).coerceIn(18f, 44f) else 0f
+        val footerReserve = if (cfg.footerText.isNotBlank()) (h * 0.18f).coerceIn(18f, 44f) else 0f
+
+        if (cfg.headerText.isNotBlank()) {
+            drawBlockTextCentered(
+                canvas = canvas,
+                text = cfg.headerText.trim().uppercase(),
+                colorArgb = accent.argb,
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD),
+                left = pad * 1.4f,
+                top = pad * 1.1f,
+                availW = (w - pad * 2.8f).roundToInt().coerceAtLeast(32),
+                availH = headerReserve.roundToInt().coerceAtLeast(14),
+                alignment = Layout.Alignment.ALIGN_CENTER
+            )
+        }
+
+        val bodyTop = pad * 1.1f + headerReserve
+        val bodyH = (h - bodyTop - pad * 1.2f - footerReserve - 8f).roundToInt().coerceAtLeast(24)
+        drawAutoFittedText(
+            canvas = canvas,
+            text = cfg.bodyText.ifBlank { "YOUR NAME" },
+            cfg = cfg,
+            colorArgb = fg.argb,
+            left = pad * 1.4f,
+            top = bodyTop,
+            availW = (w - pad * 2.8f).roundToInt().coerceAtLeast(32),
+            availH = bodyH
+        )
+
+        if (cfg.footerText.isNotBlank()) {
+            val ruleY = h - pad * 1.1f - footerReserve - 4f
+            val rule = Paint().apply { color = accent.argb; strokeWidth = max(2f, min(w, h) * 0.01f); isAntiAlias = false }
+            canvas.drawLine(w * 0.18f, ruleY, w * 0.82f, ruleY, rule)
+            drawBlockTextCentered(
+                canvas = canvas,
+                text = cfg.footerText.trim(),
+                colorArgb = fg.argb,
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD),
+                left = pad * 1.4f,
+                top = ruleY + 4f,
+                availW = (w - pad * 2.8f).roundToInt().coerceAtLeast(32),
+                availH = footerReserve.roundToInt().coerceAtLeast(14),
+                alignment = Layout.Alignment.ALIGN_CENTER
+            )
+        }
+    }
+
+    private fun drawStatusBannerCard(
+        canvas: Canvas,
+        w: Int,
+        h: Int,
+        cfg: TextCardConfig,
+        bg: PigmentColor,
+        fg: PigmentColor,
+        accent: PigmentColor
+    ) {
+        val headerH = (h * 0.30f).coerceIn(28f, h * 0.36f)
+        val bannerPaint = Paint().apply { color = accent.argb; style = Paint.Style.FILL; isAntiAlias = false }
+        canvas.drawRect(0f, 0f, w.toFloat(), headerH, bannerPaint)
+
+        if (cfg.showBorder) {
+            val border = Paint().apply {
+                color = accent.argb
+                style = Paint.Style.STROKE
+                strokeWidth = max(3f, min(w, h) * 0.016f)
+                isAntiAlias = false
+            }
+            canvas.drawRect(1.5f, 1.5f, w - 1.5f, h - 1.5f, border)
+        }
+
+        val onAccent = contrastOn(accent).argb
+        val statusHeader = cfg.headerText.ifBlank { "STATUS" }.trim().uppercase()
+        drawBlockTextCentered(
+            canvas = canvas,
+            text = statusHeader,
+            colorArgb = onAccent,
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD),
+            left = 10f,
+            top = 4f,
+            availW = (w - 20).coerceAtLeast(32),
+            availH = (headerH - 8f).roundToInt().coerceAtLeast(16),
+            alignment = Layout.Alignment.ALIGN_CENTER
+        )
+
+        val footerReserve = if (cfg.footerText.isNotBlank()) (h * 0.16f).coerceIn(16f, 40f) else 0f
+        val padX = max(10, (w * 0.05f).roundToInt())
+        val midTop = headerH + 8f
+        val midH = (h - headerH - footerReserve - 16f).roundToInt().coerceAtLeast(24)
+        drawAutoFittedText(
+            canvas = canvas,
+            text = cfg.bodyText.ifBlank { "Do Not Disturb" },
+            cfg = cfg,
+            colorArgb = fg.argb,
+            left = padX.toFloat(),
+            top = midTop,
+            availW = (w - padX * 2).coerceAtLeast(32),
+            availH = midH
+        )
+
+        if (cfg.footerText.isNotBlank()) {
+            drawBlockTextCentered(
+                canvas = canvas,
+                text = cfg.footerText.trim(),
+                colorArgb = accent.argb,
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD),
+                left = padX.toFloat(),
+                top = h - footerReserve - 4f,
+                availW = (w - padX * 2).coerceAtLeast(32),
+                availH = footerReserve.roundToInt().coerceAtLeast(14),
+                alignment = Layout.Alignment.ALIGN_CENTER
+            )
+        }
+    }
+
+    private fun drawPriceTagCard(
+        canvas: Canvas,
+        w: Int,
+        h: Int,
+        cfg: TextCardConfig,
+        bg: PigmentColor,
+        fg: PigmentColor,
+        accent: PigmentColor
+    ) {
+        val pad = max(8, (min(w, h) * 0.04f).roundToInt())
+        if (cfg.showBorder) {
+            val border = Paint().apply {
+                color = fg.argb
+                style = Paint.Style.STROKE
+                strokeWidth = max(2.5f, min(w, h) * 0.014f)
+                isAntiAlias = false
+            }
+            canvas.drawRect(2f, 2f, w - 2f, h - 2f, border)
+        }
+
+        val onAccent = contrastOn(accent).argb
+        val isWideShelf = w > h * 1.65f // 2.13" (250x122) or 2.9" (296x128) landscape shelf tag
+        val priceText = cfg.footerText.ifBlank { "$10.00" }.trim()
+
+        if (isWideShelf) {
+            // Left 58%: optional category pill + item title; Right 42%: high-visibility solid price block
+            val splitX = (w * 0.58f).roundToInt()
+            val priceRectFill = Paint().apply { color = accent.argb; style = Paint.Style.FILL; isAntiAlias = false }
+            canvas.drawRect(splitX.toFloat(), 0f, w.toFloat(), h.toFloat(), priceRectFill)
+
+            val tagH = if (cfg.headerText.isNotBlank()) (h * 0.24f).coerceIn(18f, 34f) else 0f
+            if (cfg.headerText.isNotBlank()) {
+                val pillPaint = Paint().apply { color = accent.argb; style = Paint.Style.FILL; isAntiAlias = false }
+                canvas.drawRect(0f, 0f, splitX.toFloat(), tagH, pillPaint)
+                drawBlockTextCentered(
+                    canvas = canvas,
+                    text = cfg.headerText.trim().uppercase(),
+                    colorArgb = onAccent,
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD),
+                    left = 6f,
+                    top = 2f,
+                    availW = (splitX - 12).coerceAtLeast(24),
+                    availH = (tagH - 4f).roundToInt().coerceAtLeast(14),
+                    alignment = Layout.Alignment.ALIGN_CENTER
+                )
+            }
+
+            drawAutoFittedText(
+                canvas = canvas,
+                text = cfg.bodyText.ifBlank { "ITEM NAME" },
+                cfg = cfg,
+                colorArgb = fg.argb,
+                left = pad.toFloat(),
+                top = tagH + 4f,
+                availW = (splitX - pad * 2).coerceAtLeast(32),
+                availH = (h - tagH - pad - 4f).roundToInt().coerceAtLeast(24)
+            )
+
+            drawBlockTextCentered(
+                canvas = canvas,
+                text = priceText,
+                colorArgb = onAccent,
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD),
+                left = splitX + 6f,
+                top = 8f,
+                availW = (w - splitX - 12).coerceAtLeast(32),
+                availH = (h - 16).coerceAtLeast(24),
+                alignment = Layout.Alignment.ALIGN_CENTER
+            )
+        } else {
+            // Stacked retail placard (4.2", 7.5", portrait): header strip + large item text + bold bottom price block
+            val headerH = if (cfg.headerText.isNotBlank()) (h * 0.16f).coerceIn(22f, 52f) else 0f
+            val priceH = (h * 0.36f).coerceIn(40f, h * 0.42f)
+
+            if (cfg.headerText.isNotBlank()) {
+                val hp = Paint().apply { color = fg.argb; style = Paint.Style.FILL; isAntiAlias = false }
+                canvas.drawRect(0f, 0f, w.toFloat(), headerH, hp)
+                drawBlockTextCentered(
+                    canvas = canvas,
+                    text = cfg.headerText.trim().uppercase(),
+                    colorArgb = contrastOn(fg).argb,
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD),
+                    left = pad.toFloat(),
+                    top = 3f,
+                    availW = (w - pad * 2).coerceAtLeast(32),
+                    availH = (headerH - 6f).roundToInt().coerceAtLeast(14),
+                    alignment = Layout.Alignment.ALIGN_CENTER
+                )
+            }
+
+            val priceFill = Paint().apply { color = accent.argb; style = Paint.Style.FILL; isAntiAlias = false }
+            canvas.drawRect(0f, h - priceH, w.toFloat(), h.toFloat(), priceFill)
+
+            val midTop = headerH + pad * 0.6f
+            val midH = (h - headerH - priceH - pad * 1.2f).roundToInt().coerceAtLeast(24)
+            drawAutoFittedText(
+                canvas = canvas,
+                text = cfg.bodyText.ifBlank { "ITEM NAME" },
+                cfg = cfg,
+                colorArgb = fg.argb,
+                left = pad.toFloat(),
+                top = midTop,
+                availW = (w - pad * 2).coerceAtLeast(32),
+                availH = midH
+            )
+
+            drawBlockTextCentered(
+                canvas = canvas,
+                text = priceText,
+                colorArgb = onAccent,
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD),
+                left = pad.toFloat(),
+                top = h - priceH + 6f,
+                availW = (w - pad * 2).coerceAtLeast(32),
+                availH = (priceH - 12f).roundToInt().coerceAtLeast(20),
+                alignment = Layout.Alignment.ALIGN_CENTER
+            )
+        }
+    }
+
+    private fun drawAutoFittedText(
+        canvas: Canvas,
+        text: String,
+        cfg: TextCardConfig,
+        colorArgb: Int,
+        left: Float,
+        top: Float,
+        availW: Int,
+        availH: Int
+    ) {
         val textPaint = TextPaint().apply {
-            color = fg.argb
+            color = colorArgb
             typeface = cfg.fontStyle.typeface
             isAntiAlias = false // Crisp bi-level edges for e-ink
         }
@@ -360,9 +761,39 @@ object CanvasComposer {
             .setLineSpacing(0f, 1.15f)
             .build()
 
-        val startY = topY + max(0f, (availH - layout.height) / 2f)
+        val startY = top + max(0f, (availH - layout.height) / 2f)
         canvas.save()
-        canvas.translate((w - availW) / 2f, startY)
+        canvas.translate(left, startY)
+        layout.draw(canvas)
+        canvas.restore()
+    }
+
+    private fun drawBlockTextCentered(
+        canvas: Canvas,
+        text: String,
+        colorArgb: Int,
+        typeface: Typeface,
+        left: Float,
+        top: Float,
+        availW: Int,
+        availH: Int,
+        alignment: Layout.Alignment
+    ) {
+        val paint = TextPaint().apply {
+            color = colorArgb
+            this.typeface = typeface
+            isAntiAlias = false
+        }
+        paint.textSize = findBestFontSize(text, paint, availW, availH, alignment, maxCap = 120f)
+        val layout = StaticLayout.Builder
+            .obtain(text, 0, text.length, paint, availW)
+            .setAlignment(alignment)
+            .setIncludePad(false)
+            .setLineSpacing(0f, 1.08f)
+            .build()
+        val startY = top + max(0f, (availH - layout.height) / 2f)
+        canvas.save()
+        canvas.translate(left, startY)
         layout.draw(canvas)
         canvas.restore()
     }
@@ -372,10 +803,11 @@ object CanvasComposer {
         paint: TextPaint,
         maxW: Int,
         maxH: Int,
-        alignment: Layout.Alignment
+        alignment: Layout.Alignment,
+        maxCap: Float = 84f
     ): Float {
         var lo = 9f
-        var hi = min(maxW, maxH).toFloat().coerceAtMost(84f)
+        var hi = min(maxW, maxH).toFloat().coerceAtMost(maxCap)
         var best = lo
         while (hi - lo > 0.5f) {
             val mid = (lo + hi) / 2f

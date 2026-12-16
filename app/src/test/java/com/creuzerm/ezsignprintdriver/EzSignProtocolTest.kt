@@ -11,7 +11,9 @@ import com.creuzerm.ezsignprintdriver.protocol.EzSignDisplayModel
 import com.creuzerm.ezsignprintdriver.protocol.EzSignProtocol
 import com.creuzerm.ezsignprintdriver.protocol.PaletteMode
 import com.creuzerm.ezsignprintdriver.protocol.PigmentColor
+import com.creuzerm.ezsignprintdriver.render.CardLayoutStyle
 import com.creuzerm.ezsignprintdriver.render.QrPayloadHelper
+import com.creuzerm.ezsignprintdriver.render.QuickPreset
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -337,5 +339,11 @@ class EzSignProtocolTest {
         val matrix = QrPayloadHelper.encodeQrMatrix("https://example.com")
         assertNotNull(matrix)
         assertTrue(matrix.width >= 21)
+
+        // Verify broad quick presets and card layouts exist
+        assertTrue(QuickPreset.entries.any { it == QuickPreset.NAME_BADGE })
+        assertTrue(QuickPreset.entries.any { it == QuickPreset.PRICE_TAG })
+        assertTrue(QuickPreset.entries.any { it == QuickPreset.DESK_NAMEPLATE })
+        assertTrue(CardLayoutStyle.entries.size >= 5)
     }
 }

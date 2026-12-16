@@ -88,9 +88,10 @@ Launching **EZ-Sign Print Driver** directly provides quick-start cards (*Pick Im
   - **Auto-Invert Dark Mode:** Detects dark-background screenshots/pages and inverts them for clean white-paper readability and faster LZO transfer.
   - **Whiten Background:** Clamps near-white gray backgrounds (e.g., scanned paper or gray web pages) to pure `White (1)` to eliminate dithering noise.
 
-### 4.3 Text Cards, QR Codes & Composite Overlays
-- **Typographic Text Card Studio:**
-  - Multi-line text editor with automatic font sizing (or manual size slider), alignment (`Left`, `Center`, `Right`), serif/sans/mono font options, bi-level crisp rendering (no anti-aliasing halos), selectable background & foreground pigment colors, and optional decorative border.
+### 4.3 Text Cards, Quick Presets, QR Codes & Composite Overlays
+- **Typographic Text Card Studio & Quick Presets:**
+  - Multi-line text editor with selectable layout styles (**Standard**, **Name Badge** *"HELLO / MY NAME IS"*, **Desk Nameplate**, **Status Sign**, and **Price Tag**), automatic font sizing (or manual size slider), alignment (`Left`, `Center`, `Right`), serif/sans/mono font options, bi-level crisp rendering (no anti-aliasing halos), selectable background/foreground/accent pigment colors, and optional border.
+  - One-tap **Quick Presets** for common high-visibility workflows: **Name Badge**, **Desk Nameplate**, **Price Tag**, **Sale Tag**, **In a Meeting**, **Available**, **Scan / Info QR**, and **Wi-Fi QR** (designed with broad, flexible placeholders for trade shows, markets, fairs, offices, and events).
 - **QR Code Card Mode:**
   - Built-in ZXing generator supporting **URL**, **Wi-Fi (`WIFI:T:WPA;S:...;P:...;;`)**, **vCard / Contact**, and **Plain Text**.
   - Renders exact integer-pixel QR modules with enforced quiet zone, optional title/subtitle caption, and selectable accent colors (e.g., Black QR + Red/Amber header).
