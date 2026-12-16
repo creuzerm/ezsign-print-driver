@@ -114,6 +114,13 @@ Alternatively, use Obtainium's **Import / Export → Import Config** with the JS
 
 </details>
 
+> [!NOTE]
+> **Android Developer Verification (2027+) & Hardware Note:**
+> Starting in January 2027, Google's **Android Developer Verification** expands globally on Google-certified Android devices (Android 8+), flagging unregistered sideloaded APKs (including Obtainium and direct GitHub releases; see [keepandroidopen.org](https://keepandroidopen.org/) for community context).
+> - **Stock Google-certified Android:** You can continue using Obtainium and direct APK updates by completing Google's one-time **Advanced Flow** (*Settings → Developer Options → Allow apps from unverified developers*, which requires screen-lock confirmation and a one-time 24-hour cooldown).
+> - **ADB & Uncertified ROMs:** Installing via `adb install` remains completely exempt with no cooldown, and uncertified AOSP builds (e.g., GrapheneOS, LineageOS) are unaffected.
+> - **NFC Hardware Required:** Writing to Santek EZ-Sign displays requires a device with a built-in NFC radio (for example, Amazon Fire tablets do not include NFC hardware).
+
 ---
 
 ## Quick Setup & Usage
