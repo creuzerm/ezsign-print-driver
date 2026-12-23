@@ -18,6 +18,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.creuzerm.ezsignprintdriver.security.IncomingUriPolicy
 import com.creuzerm.ezsignprintdriver.ui.EzSignStudioApp
 import com.creuzerm.ezsignprintdriver.ui.NfcModalState
 import com.creuzerm.ezsignprintdriver.ui.StudioViewModel
@@ -127,7 +128,9 @@ class MainActivity : ComponentActivity(), NfcAdapter.ReaderCallback {
                     intent.getParcelableExtra(Intent.EXTRA_STREAM)
                 }
 
-                if (streamUri != null) {
+                if (streamUri != null && !IncomingUriPolicy.isAllowedExternalUri(this, streamUri)) {
+                    viewModel.reportRefusedFile()
+                } else if (streamUri != null) {
                     val resolvedMime = contentResolver.getType(streamUri) ?: mime
                     val name = queryDisplayName(streamUri) ?: "Shared Item"
                     if (resolvedMime.contains("pdf", ignoreCase = true)) {
@@ -149,7 +152,9 @@ class MainActivity : ComponentActivity(), NfcAdapter.ReaderCallback {
             }
             Intent.ACTION_VIEW -> {
                 val uri = intent.data
-                if (uri != null) {
+                if (uri != null && !IncomingUriPolicy.isAllowedExternalUri(this, uri)) {
+                    viewModel.reportRefusedFile()
+                } else if (uri != null) {
                     val mime = intent.type ?: contentResolver.getType(uri) ?: ""
                     val name = queryDisplayName(uri) ?: "Document"
                     if (mime.contains("pdf", ignoreCase = true)) {

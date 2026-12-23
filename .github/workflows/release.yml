@@ -10,18 +10,29 @@ on:
         description: 'Release tag (e.g. v1.0.1)'
         required: true
 
+# Least privilege by default; the release job asks only for what it needs.
 permissions:
-  contents: write
-  id-token: write
-  attestations: write
+  contents: read
+
+# Never run two releases of the same tag at once.
+concurrency:
+  group: release-${{ inputs.tag || github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write      # create the GitHub Release and upload assets
+      id-token: write      # sign the build-provenance attestation
+      attestations: write  # store the attestation
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Resolve release version
         id: meta
@@ -33,11 +44,18 @@ jobs:
           else
             TAG="${GITHUB_REF_NAME}"
           fi
+          if ! [[ "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Release tag '$TAG' must look like v1.0.3 (optionally v1.0.3-beta1)."
+            exit 1
+          fi
+          MAJOR=$((10#${BASH_REMATCH[1]}))
+          MINOR=$((10#${BASH_REMATCH[2]}))
+          PATCH=$((10#${BASH_REMATCH[3]}))
+          if [ "$MINOR" -gt 99 ] || [ "$PATCH" -gt 99 ]; then
+            echo "::error::Minor and patch must be 99 or below (versionCode = major*10000 + minor*100 + patch)."
+            exit 1
+          fi
           VERSION="${TAG#v}"
-          IFS='.' read -r MAJOR MINOR PATCH <<< "${VERSION%%-*}"
-          MAJOR=${MAJOR:-1}
-          MINOR=${MINOR:-0}
-          PATCH=${PATCH:-0}
           VCODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
@@ -59,18 +77,24 @@ jobs:
         env:
           SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
         run: |
-          echo "$SIGNING_KEYSTORE_B64" | base64 --decode > "${RUNNER_TEMP}/release.jks"
+          if [ -z "$SIGNING_KEYSTORE_B64" ]; then
+            echo "::error::Missing SIGNING_KEYSTORE_B64 secret. Refusing to build a release that could not update existing installs."
+            exit 1
+          fi
+          printf '%s' "$SIGNING_KEYSTORE_B64" | base64 --decode > "${RUNNER_TEMP}/release.jks"
 
-      - name: Run unit tests and build signed release APK
+      - name: Run unit tests, lint and build signed release APK
         env:
           SIGNING_KEYSTORE_PATH: ${{ runner.temp }}/release.jks
           SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          VERSION_NAME: ${{ steps.meta.outputs.version }}
+          VERSION_CODE: ${{ steps.meta.outputs.vcode }}
         run: |
-          ./gradlew testDebugUnitTest assembleRelease \
-            -PversionName="${{ steps.meta.outputs.version }}" \
-            -PversionCode="${{ steps.meta.outputs.vcode }}"
+          ./gradlew testDebugUnitTest lintDebug assembleRelease \
+            -PversionName="$VERSION_NAME" \
+            -PversionCode="$VERSION_CODE"
 
       - name: Remove decoded keystore from runner
         if: always()

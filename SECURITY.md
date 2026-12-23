@@ -3,6 +3,7 @@
 ## Offline-First Privacy Model
 
 - **Zero Network Access:** This application does **not** request `android.permission.INTERNET` or `ACCESS_NETWORK_STATE`.
+- **Files from other apps:** Share and Open with accept only `content://` links served by another app. `file://` links and links to this app's own storage are refused (`IncomingUriPolicy`), so another app cannot use this one to read its private files.
 - **No Telemetry or Cloud Sync:** All image processing, PDF rendering, QR synthesis, calibration storage, and NFC communication happen 100% locally on your device.
 
 ## Verifying Official CI-Built Release APKs
