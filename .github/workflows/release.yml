@@ -16,7 +16,7 @@ permissions:
 
 # Never run two releases of the same tag at once.
 concurrency:
-  group: release-${{ inputs.tag || github.ref }}
+  group: release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -76,9 +76,15 @@ jobs:
       - name: Decode CI release keystore
         env:
           SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
-          if [ -z "$SIGNING_KEYSTORE_B64" ]; then
-            echo "::error::Missing SIGNING_KEYSTORE_B64 secret. Refusing to build a release that could not update existing installs."
+          # Gradle signs the release only when all four are set; without them it would build an
+          # unsigned APK, so refuse to continue rather than publish something that can't install
+          # over existing copies.
+          if [ -z "$SIGNING_KEYSTORE_B64" ] || [ -z "$SIGNING_KEYSTORE_PASSWORD" ] || [ -z "$SIGNING_KEY_ALIAS" ] || [ -z "$SIGNING_KEY_PASSWORD" ]; then
+            echo "::error::Release signing secrets are missing (SIGNING_KEYSTORE_B64, SIGNING_KEYSTORE_PASSWORD, SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD)."
             exit 1
           fi
           printf '%s' "$SIGNING_KEYSTORE_B64" | base64 --decode > "${RUNNER_TEMP}/release.jks"
@@ -95,6 +101,13 @@ jobs:
           ./gradlew testDebugUnitTest lintDebug assembleRelease \
             -PversionName="$VERSION_NAME" \
             -PversionCode="$VERSION_CODE"
+
+      - name: Verify the release APK is signed
+        shell: bash
+        run: |
+          BUILD_TOOLS=$(find "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -n 1)
+          test -n "$BUILD_TOOLS"
+          "$BUILD_TOOLS/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
 
       - name: Remove decoded keystore from runner
         if: always()
