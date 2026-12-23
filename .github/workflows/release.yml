@@ -76,15 +76,9 @@ jobs:
       - name: Decode CI release keystore
         env:
           SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
-          SIGNING_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
-          # Gradle signs the release only when all four are set; without them it would build an
-          # unsigned APK, so refuse to continue rather than publish something that can't install
-          # over existing copies.
-          if [ -z "$SIGNING_KEYSTORE_B64" ] || [ -z "$SIGNING_KEYSTORE_PASSWORD" ] || [ -z "$SIGNING_KEY_ALIAS" ] || [ -z "$SIGNING_KEY_PASSWORD" ]; then
-            echo "::error::Release signing secrets are missing (SIGNING_KEYSTORE_B64, SIGNING_KEYSTORE_PASSWORD, SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD)."
+          if [ -z "$SIGNING_KEYSTORE_B64" ]; then
+            echo "::error::Missing SIGNING_KEYSTORE_B64 secret. Refusing to build a release that could not update existing installs."
             exit 1
           fi
           printf '%s' "$SIGNING_KEYSTORE_B64" | base64 --decode > "${RUNNER_TEMP}/release.jks"
@@ -98,6 +92,12 @@ jobs:
           VERSION_NAME: ${{ steps.meta.outputs.version }}
           VERSION_CODE: ${{ steps.meta.outputs.vcode }}
         run: |
+          # Gradle signs the release only when all signing values are set; without them it would
+          # build an unsigned APK, so stop rather than publish one. The passwords stay in this step.
+          if [ -z "$SIGNING_KEYSTORE_PASSWORD" ] || [ -z "$SIGNING_KEY_ALIAS" ] || [ -z "$SIGNING_KEY_PASSWORD" ]; then
+            echo "::error::Release signing secrets are missing (SIGNING_KEYSTORE_PASSWORD, SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD)."
+            exit 1
+          fi
           ./gradlew testDebugUnitTest lintDebug assembleRelease \
             -PversionName="$VERSION_NAME" \
             -PversionCode="$VERSION_CODE"
