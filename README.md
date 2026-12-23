@@ -155,6 +155,11 @@ Alternatively, use Obtainium's **Import / Export → Import Config** with the JS
    ```
    Output APK: `app/build/outputs/apk/debug/app-debug.apk`
 
+### CI & Releases
+- **[Build & Test](.github/workflows/build-apk.yml)** runs unit tests, Android Lint and a debug build, plus Compose UI tests on an Android 14 emulator, on every push and pull request to `main`.
+- **[Release](.github/workflows/release.yml)** runs on `v*` tags (or manual dispatch). It checks the tag looks like `vX.Y.Z` with minor and patch at 99 or below, fails if the signing keystore secret is missing, runs unit tests and lint, builds the signed APK, attests its provenance and publishes it with `SHA256SUMS.txt`. It does not run the emulator UI tests, so check that **Build & Test** passed on the commit before tagging.
+- Both workflows use a read-only token by default (the release job alone can write releases and attestations), don't keep checkout credentials, and pass tag names and secrets through environment variables rather than pasting them into scripts.
+
 ---
 
 ## Documentation
@@ -163,6 +168,7 @@ Alternatively, use Obtainium's **Import / Export → Import Config** with the JS
 - [Santek EZ-Sign NFC & Android PrintService Technical Specification](docs/SANTEK_EZSIGN_AND_PRINT_DRIVER_SPEC.md)
 - [Contributing Guide](CONTRIBUTING.md)
 - [Security & Verification Policy](SECURITY.md)
+- [Agent & contributor rules](AGENTS.md) and [open work](TODO.md)
 
 ---
 

@@ -347,6 +347,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(defaultCompressionMode = mode) }
     }
 
+    /** Another app handed over a file the app must not open (see `IncomingUriPolicy`). */
+    fun reportRefusedFile() {
+        _uiState.update { it.copy(statusToast = "That file could not be opened. Share it from your Photos or Files app instead.") }
+    }
+
     fun loadImageUri(uri: Uri, displayName: String) {
         viewModelScope.launch {
             val bmp = withContext(Dispatchers.IO) { decodeSampledBitmap(uri, maxEdge = 1600) }
