@@ -1,0 +1,42 @@
+# Update pull requests from Dependabot: once a month, grouped, so a few and not dozens.
+# Every one runs the same CI as any other pull request, and nothing merges by itself.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+      time: "09:00"
+      timezone: "America/New_York"
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+      time: "09:00"
+      timezone: "America/New_York"
+    # Paused at 0 until the December 2026 toolchain refresh is merged, because Dependabot would
+    # otherwise open pull requests for the same libraries. Set it to 5 in that change.
+    # Security updates are not affected by this limit.
+    open-pull-requests-limit: 0
+    groups:
+      # Versions that have to move together go in one pull request.
+      build-tools:
+        patterns:
+          - "com.android.*"
+          - "org.jetbrains.kotlin.*"
+          - "org.jetbrains.kotlin:*"
+          - "gradle-wrapper"
+      libraries:
+        patterns: ["*"]
+    ignore:
+      # Major versions of the build tools need a planned change in all four apps.
+      - dependency-name: "com.android.application*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "org.jetbrains.kotlin.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "gradle-wrapper"
+        update-types: ["version-update:semver-major"]
