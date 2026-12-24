@@ -45,7 +45,8 @@ jobs:
           else
             TAG="${GITHUB_REF_NAME}"
           fi
-          if ! [[ "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?$ ]]; then
+          # Up to 9 digits per part, so the arithmetic below can't overflow and wrap.
+          if ! [[ "$TAG" =~ ^v([0-9]{1,9})\.([0-9]{1,9})\.([0-9]{1,9})(-[0-9A-Za-z.-]+)?$ ]]; then
             echo "::error::Release tag '$TAG' must look like v1.0.3 (optionally v1.0.3-beta1)."
             exit 1
           fi
@@ -77,10 +78,14 @@ jobs:
         run: |
           # A manual run builds the commit it was started from. If the typed tag already exists
           # on a different commit, the APK would not match its tag, so refuse.
-          if TAG_SHA=$(gh api "repos/$REPO/commits/refs/tags/$TAG" --jq '.sha' 2>/dev/null) \
-            && [ -n "$TAG_SHA" ] && [ "$TAG_SHA" != "$SHA" ]; then
-            echo "::error::Tag $TAG already points at $TAG_SHA, but this run would build $SHA. Start the run from the tag, or use a new tag."
-            exit 1
+          # Any lookup error stops the run (set -e), so a failed check never lets it through.
+          EXISTS=$(gh api "repos/$REPO/git/matching-refs/tags/$TAG" | jq --arg ref "refs/tags/$TAG" '[.[] | select(.ref == $ref)] | length')
+          if [ "$EXISTS" != "0" ]; then
+            TAG_SHA=$(gh api "repos/$REPO/commits/refs/tags/$TAG" --jq '.sha')
+            if [ "$TAG_SHA" != "$SHA" ]; then
+              echo "::error::Tag $TAG already points at $TAG_SHA, but this run would build $SHA. Start the run from the tag, or use a new tag."
+              exit 1
+            fi
           fi
           CONCLUSION=$(gh api "repos/$REPO/actions/workflows/build-apk.yml/runs?head_sha=$SHA&status=success&per_page=1" --jq '.total_count')
           if [ "${CONCLUSION:-0}" -lt 1 ]; then
