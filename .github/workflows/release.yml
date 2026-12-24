@@ -73,7 +73,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.sha }}
+          TAG: ${{ steps.meta.outputs.tag }}
         run: |
+          # A manual run builds the commit it was started from. If the typed tag already exists
+          # on a different commit, the APK would not match its tag, so refuse.
+          if TAG_SHA=$(gh api "repos/$REPO/commits/refs/tags/$TAG" --jq '.sha' 2>/dev/null) \
+            && [ -n "$TAG_SHA" ] && [ "$TAG_SHA" != "$SHA" ]; then
+            echo "::error::Tag $TAG already points at $TAG_SHA, but this run would build $SHA. Start the run from the tag, or use a new tag."
+            exit 1
+          fi
           CONCLUSION=$(gh api "repos/$REPO/actions/workflows/build-apk.yml/runs?head_sha=$SHA&status=success&per_page=1" --jq '.total_count')
           if [ "${CONCLUSION:-0}" -lt 1 ]; then
             echo "::error::No successful Build & Test run (including the emulator UI tests) for $SHA. Wait for it to pass on main, then tag."
@@ -134,9 +142,11 @@ jobs:
         run: rm -f "${RUNNER_TEMP}/release.jks"
 
       - name: Stage release artifacts and checksums
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
         run: |
           mkdir -p dist
-          APK_NAME="ezsign-print-driver-${{ steps.meta.outputs.tag }}-release.apk"
+          APK_NAME="ezsign-print-driver-${TAG}-release.apk"
           cp app/build/outputs/apk/release/app-release.apk "dist/${APK_NAME}"
           (cd dist && sha256sum "${APK_NAME}" > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt
@@ -149,8 +159,8 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          TAG="${{ steps.meta.outputs.tag }}"
           APK_NAME="ezsign-print-driver-${TAG}-release.apk"
           SHA256=$(awk '{print $1}' dist/SHA256SUMS.txt)
           cat > dist/RELEASE_NOTES.md <<EOF
@@ -169,7 +179,9 @@ jobs:
           - **One-Time Print Setup:** Open **Android Settings → Connections / Connected Devices → Printing** and toggle **Santek EZ-Sign NFC** on.
           EOF
 
+          # --target ties a new tag to the commit that was built, not the default branch's tip.
           gh release create "$TAG" \
+            --target "$GITHUB_SHA" \
             "dist/${APK_NAME}" \
             "dist/SHA256SUMS.txt" \
             --title "${TAG} — CI-Attested Release" \

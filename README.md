@@ -156,7 +156,7 @@ Alternatively, use Obtainium's **Import / Export → Import Config** with the JS
 
 ### CI & Releases
 - **[Build & Test](.github/workflows/build-apk.yml)** runs unit tests, Android Lint and a debug build, plus Compose UI tests on an Android 14 emulator, on every push and pull request to `main`.
-- **[Release](.github/workflows/release.yml)** runs on `v*` tags (or manual dispatch). It checks the tag looks like `vX.Y.Z` with minor and patch at 99 or below, fails if the signing keystore secret is missing, runs unit tests and lint, builds the signed APK, attests its provenance and publishes it with `SHA256SUMS.txt`. It does not run the emulator UI tests itself; instead it stops unless **Build & Test** (which does) passed on the same commit, so wait for that run on `main` before tagging.
+- **[Release](.github/workflows/release.yml)** runs on `v*` tags (or manual dispatch). It checks the tag looks like `vX.Y.Z` with minor and patch at 99 or below, fails if the signing keystore secret is missing, runs unit tests and lint, builds the signed APK, attests its provenance and publishes it with `SHA256SUMS.txt`. It does not run the emulator UI tests itself; instead it stops unless **Build & Test** (which does) passed on the same commit, so wait for that run on `main` before tagging. A manual run also stops if the typed tag already exists on a different commit, and a new tag is created on the commit that was built.
 - Both workflows use a read-only token by default (the release job alone can write releases and attestations), don't keep checkout credentials, and pass tag names and secrets through environment variables rather than pasting them into scripts.
 
 ---
