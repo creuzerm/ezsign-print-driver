@@ -16,9 +16,9 @@ app/src/main/java/com/creuzerm/ezsignprintdriver/
 
 ## Prerequisites & Local Build
 
-- **JDK 17 or 18**
-- **Android SDK 34** (`compileSdk = 34`, `build-tools;34.0.0`)
-- Gradle Wrapper (`8.7`) included in the repository
+- **JDK 17 or newer**
+- **Android SDK 37.2** (`compileSdk` 37.2, `build-tools;36.0.0`)
+- Gradle Wrapper (`9.8.1`) included in the repository
 
 1. Set `ANDROID_HOME` (or create a local `local.properties` containing `sdk.dir=...`; `local.properties` is git-ignored).
 2. Run unit tests, Android Lint, and UI test compilation:

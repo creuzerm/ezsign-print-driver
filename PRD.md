@@ -146,7 +146,7 @@ Launching **EZ-Sign Print Driver** directly provides quick-start cards (*Pick Im
 ## 6. Phased Delivery Roadmap
 
 1. **Phase 1 — Foundation & Core Protocol Engine:**
-   - Gradle/Compose project scaffold (Gradle `8.7`, AGP `8.5.2`, Kotlin `2.0.21`, SDK `34`).
+   - Gradle/Compose project scaffold (Gradle `9.8.1`, AGP `9.4.1`, Kotlin `2.5.0`, SDK `37.2`).
    - Multi-size hardware registry, `GET INFO` TLV parser, `1 bpp` / `2 bpp` packer, LZO1X encoder, APDU framer, CIELAB quantizer, and JVM unit test suite.
 2. **Phase 2 — Adaptive Studio UI, Share Intents & NFC Writer:**
    - Responsive single-pane / dual-pane Jetpack Compose Studio (`MainActivity` + `ViewModel`).
