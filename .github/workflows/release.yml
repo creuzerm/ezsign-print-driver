@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: write      # create the GitHub Release and upload assets
+      actions: read        # check that Build & Test passed on the commit being released
       id-token: write      # sign the build-provenance attestation
       attestations: write  # store the attestation
 
@@ -51,6 +52,10 @@ jobs:
           MAJOR=$((10#${BASH_REMATCH[1]}))
           MINOR=$((10#${BASH_REMATCH[2]}))
           PATCH=$((10#${BASH_REMATCH[3]}))
+          if [ "$MAJOR" -ge 210000 ]; then
+            echo "::error::Major version must be below 210000 so versionCode stays under Android's limit."
+            exit 1
+          fi
           if [ "$MINOR" -gt 99 ] || [ "$PATCH" -gt 99 ]; then
             echo "::error::Minor and patch must be 99 or below (versionCode = major*10000 + minor*100 + patch)."
             exit 1
@@ -60,6 +65,21 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "vcode=$VCODE" >> "$GITHUB_OUTPUT"
+
+      - name: Require a passing Build & Test run on this commit
+        # The release builds and runs unit tests but not the emulator UI tests, so it relies on
+        # the regular CI run having passed for exactly this commit.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          CONCLUSION=$(gh api "repos/$REPO/actions/workflows/build-apk.yml/runs?head_sha=$SHA&status=success&per_page=1" --jq '.total_count')
+          if [ "${CONCLUSION:-0}" -lt 1 ]; then
+            echo "::error::No successful Build & Test run (including the emulator UI tests) for $SHA. Wait for it to pass on main, then tag."
+            exit 1
+          fi
+          echo "Build & Test passed on $SHA."
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
