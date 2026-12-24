@@ -46,6 +46,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Its own app ID, so a test build installs beside the released app and leaves its data alone.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
             isMinifyEnabled = false
             if (hasReleaseSigning) {

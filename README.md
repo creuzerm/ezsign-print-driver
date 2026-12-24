@@ -152,7 +152,7 @@ Alternatively, use Obtainium's **Import / Export → Import Config** with the JS
    ```bash
    ./gradlew assembleDebug
    ```
-   Output APK: `app/build/outputs/apk/debug/app-debug.apk`
+   Output APK: `app/build/outputs/apk/debug/app-debug.apk`. It has its own app ID (`.debug`), so it installs beside a released copy and leaves its history and calibrations alone.
 
 ### CI & Releases
 - **[Build & Test](.github/workflows/build-apk.yml)** runs unit tests, Android Lint and a debug build, plus Compose UI tests on an Android 14 emulator, on every push and pull request to `main`.
