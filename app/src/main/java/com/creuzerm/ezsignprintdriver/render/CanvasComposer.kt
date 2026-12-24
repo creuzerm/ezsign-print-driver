@@ -136,6 +136,33 @@ object QrPayloadHelper {
             trimmed.contains("://")
     }
 
+    /**
+     * Builds a QR card that encodes [sharedText] exactly. Wi-Fi and contact payloads are kept as raw
+     * text rather than split into form fields, so nothing the sender included is lost or replaced.
+     * Their contents are not printed as a caption because they can include a password.
+     */
+    fun configForSharedText(base: QrCardConfig, sharedText: String): QrCardConfig {
+        val text = sharedText.trim()
+        val isLink = text.startsWith("http", ignoreCase = true)
+        val isWifi = text.startsWith("WIFI:", ignoreCase = true)
+        val isContact = text.startsWith("BEGIN:VCARD", ignoreCase = true)
+        return base.copy(
+            kind = if (isLink) QrKind.URL else QrKind.TEXT,
+            urlOrText = text,
+            title = when {
+                isLink -> "SCAN LINK"
+                isWifi -> "SCAN FOR WI-FI"
+                isContact -> "SCAN CONTACT"
+                else -> "QR CODE"
+            },
+            subtitle = when {
+                isWifi || isContact -> ""
+                text.length <= 42 -> text
+                else -> text.take(39) + "..."
+            }
+        )
+    }
+
     fun buildPayload(config: QrCardConfig): String {
         return when (config.kind) {
             QrKind.URL, QrKind.TEXT -> config.urlOrText.ifBlank { " " }

@@ -5,6 +5,7 @@ import android.nfc.Tag
 import android.nfc.tech.IsoDep
 import android.os.Build
 import android.os.PowerManager
+import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -28,6 +29,32 @@ sealed class ResolvedNfcJob {
     ) : ResolvedNfcJob()
 
     data class Mismatch(val deviceInfo: EzSignDeviceInfo) : ResolvedNfcJob()
+}
+
+/** The display never confirmed that its refresh finished, so the write must not be reported as a success. */
+class RefreshTimeoutException : IOException(
+    "The display did not confirm that its refresh finished. Check the screen, then hold steady and tap again to retry."
+)
+
+/**
+ * Polls until the display reports completion or [budgetMs] elapses. The budget starts when this
+ * is called (after upload), so slow uploads on large panels do not eat into the refresh allowance.
+ * Returns true only if [isRefreshComplete] confirmed completion.
+ */
+internal suspend fun awaitRefreshComplete(
+    budgetMs: Long,
+    pollIntervalMs: Long = 500L,
+    nowMs: () -> Long = SystemClock::elapsedRealtime,
+    onProgress: suspend (elapsedSeconds: Int) -> Unit = {},
+    isRefreshComplete: () -> Boolean
+): Boolean {
+    val start = nowMs()
+    while (nowMs() - start < budgetMs) {
+        delay(pollIntervalMs)
+        if (isRefreshComplete()) return true
+        onProgress(((nowMs() - start) / 1000L).toInt())
+    }
+    return false
 }
 
 class EzSignNfcWriter(private val context: Context) {
@@ -113,7 +140,7 @@ class EzSignNfcWriter(private val context: Context) {
 
             val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
             val wakeLock = powerManager?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "EzSignPrintDriver:NfcWrite")
-            wakeLock?.acquire(90_000L)
+            wakeLock?.acquire(180_000L) // Upload plus the full refresh budget
 
             val startTime = System.currentTimeMillis()
             var deviceInfo: EzSignDeviceInfo? = null
@@ -191,15 +218,20 @@ class EzSignNfcWriter(private val context: Context) {
 
                 // 6. Poll status every 500ms while holding continuous RF power.
                 // NEVER re-send AUTH during transient polling glitches as it resets the waveform.
-                var completed = false
-                var pollSeconds = 0
-                val maxSeconds = ready.refreshBudgetSeconds
                 val expectedSeconds = if (deviceInfo?.bpp == 1) 3f else 28f
-
-                while (!completed && pollSeconds < maxSeconds) {
-                    delay(500)
-                    pollSeconds = ((System.currentTimeMillis() - startTime) / 1000L).toInt()
-
+                val completed = awaitRefreshComplete(
+                    budgetMs = ready.refreshBudgetSeconds * 1000L,
+                    onProgress = { pollSeconds ->
+                        val refreshProgress = 52 + ((pollSeconds.toFloat() / expectedSeconds) * 46f).toInt().coerceAtMost(46)
+                        withContext(Dispatchers.Main) {
+                            callback.onStatus(
+                                "Updating e-ink pigments (${pollSeconds}s / ~${expectedSeconds.toInt()}s)... Hold steady!",
+                                refreshProgress,
+                                deviceInfo
+                            )
+                        }
+                    }
+                ) {
                     try {
                         if (!isoDep.isConnected) {
                             runCatching { isoDep.close() }
@@ -207,23 +239,13 @@ class EzSignNfcWriter(private val context: Context) {
                             isoDep.transceive(EzSignProtocol.APDU_SELECT_AID)
                         }
                         val pollRes = isoDep.transceive(EzSignProtocol.APDU_POLL_STATUS)
-                        if (EzSignProtocol.pollStatusByte(pollRes) == 0x00) {
-                            completed = true
-                            break
-                        }
+                        EzSignProtocol.pollStatusByte(pollRes) == 0x00
                     } catch (e: Exception) {
                         Log.w(TAG, "Transient poll glitch (continuing without re-AUTH): ${e.message}")
-                    }
-
-                    val refreshProgress = 52 + ((pollSeconds.toFloat() / expectedSeconds) * 46f).toInt().coerceAtMost(46)
-                    withContext(Dispatchers.Main) {
-                        callback.onStatus(
-                            "Updating e-ink pigments (${pollSeconds}s / ~${expectedSeconds.toInt()}s)... Hold steady!",
-                            refreshProgress,
-                            deviceInfo
-                        )
+                        false
                     }
                 }
+                if (!completed) throw RefreshTimeoutException()
 
                 val elapsed = ((System.currentTimeMillis() - startTime) / 1000L).toInt()
                 triggerHapticSuccess()
@@ -233,7 +255,13 @@ class EzSignNfcWriter(private val context: Context) {
             } catch (e: Exception) {
                 Log.e(TAG, "NFC transmission error", e)
                 withContext(Dispatchers.Main) {
-                    callback.onError("Transfer error: ${e.message}. Hold phone steady against display.")
+                    callback.onError(
+                        if (e is RefreshTimeoutException) {
+                            e.message.orEmpty()
+                        } else {
+                            "Transfer error: ${e.message}. Hold phone steady against display."
+                        }
+                    )
                 }
             } finally {
                 runCatching { isoDep.close() }

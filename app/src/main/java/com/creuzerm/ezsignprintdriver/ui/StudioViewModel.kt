@@ -27,6 +27,7 @@ import com.creuzerm.ezsignprintdriver.protocol.EzSignProtocol
 import com.creuzerm.ezsignprintdriver.protocol.EzSignSizeFamily
 import com.creuzerm.ezsignprintdriver.protocol.OverlayConfig
 import com.creuzerm.ezsignprintdriver.protocol.PigmentColor
+import com.creuzerm.ezsignprintdriver.protocol.PixelRefit
 import com.creuzerm.ezsignprintdriver.render.CanvasComposer
 import com.creuzerm.ezsignprintdriver.render.CardFontStyle
 import com.creuzerm.ezsignprintdriver.render.CardLayoutStyle
@@ -57,11 +58,31 @@ sealed class NfcModalState {
     data object Hidden : NfcModalState()
     data class WaitingForTag(val title: String) : NfcModalState()
     data class Writing(val stage: String, val percent: Int, val deviceInfo: EzSignDeviceInfo?) : NfcModalState()
-    data class MismatchPrompt(val detected: EzSignDeviceInfo, val current: EzSignDisplayModel) : NfcModalState()
+    data class MismatchPrompt(
+        val detected: EzSignDeviceInfo,
+        val current: EzSignDisplayModel,
+        val isReFlash: Boolean = false
+    ) : NfcModalState()
     data class Success(val elapsedSeconds: Int, val deviceInfo: EzSignDeviceInfo?) : NfcModalState()
-    data class Error(val message: String) : NfcModalState()
+    data class Error(val message: String, val source: NfcErrorSource) : NfcModalState()
     data object InspectWaiting : NfcModalState()
     data class InspectResult(val info: EzSignDeviceInfo) : NfcModalState()
+}
+
+enum class NfcErrorSource { WRITE, INSPECT }
+
+enum class TagTapAction { PASSIVE_READ, INSPECT, WRITE, IGNORE }
+
+/** Decides what a tag tap does. Only a dialog opened by Write or Flash may ever lead to [TagTapAction.WRITE]. */
+fun tagTapActionFor(modal: NfcModalState): TagTapAction = when (modal) {
+    is NfcModalState.Hidden -> TagTapAction.PASSIVE_READ
+    is NfcModalState.InspectWaiting, is NfcModalState.InspectResult -> TagTapAction.INSPECT
+    is NfcModalState.WaitingForTag -> TagTapAction.WRITE
+    is NfcModalState.Error -> when (modal.source) {
+        NfcErrorSource.WRITE -> TagTapAction.WRITE
+        NfcErrorSource.INSPECT -> TagTapAction.INSPECT
+    }
+    is NfcModalState.Writing, is NfcModalState.MismatchPrompt, is NfcModalState.Success -> TagTapAction.IGNORE
 }
 
 sealed class PassiveReadBanner {
@@ -75,7 +96,24 @@ data class ReFlashPayload(
     val entry: SignHistoryEntry,
     val indices: ByteArray,
     val model: EzSignDisplayModel
-)
+) {
+    /** Re-targets the saved pixels to [target], keeping the saved sign rather than the Studio design. */
+    fun refitTo(target: EzSignDisplayModel): ReFlashPayload {
+        val (w, h) = target.canvasSize(entry.canvasIsPortrait)
+        return ReFlashPayload(
+            entry = entry.copy(modelId = target.id, logicalWidth = w, logicalHeight = h),
+            indices = PixelRefit.fit(
+                source = indices,
+                sourceW = entry.logicalWidth,
+                sourceH = entry.logicalHeight,
+                targetW = w,
+                targetH = h,
+                twoColor = target.colorMode == EzSignColorMode.TWO_COLOR
+            ),
+            model = target
+        )
+    }
+}
 
 data class StudioUiState(
     val targetModel: EzSignDisplayModel = EzSignDisplayModel.SIZE_4_2_4C,
@@ -455,17 +493,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 sourceMode = if (isQrLike) SourceMode.QR_CARD else SourceMode.TEXT_CARD,
                 sourceLabel = if (isQrLike) "Shared QR Link" else "Shared Text",
                 textConfig = it.textConfig.copy(bodyText = trimmed),
-                qrConfig = it.qrConfig.copy(
-                    kind = when {
-                        trimmed.startsWith("WIFI:", ignoreCase = true) -> QrKind.WIFI
-                        trimmed.startsWith("BEGIN:VCARD", ignoreCase = true) -> QrKind.VCARD
-                        trimmed.startsWith("http", ignoreCase = true) -> QrKind.URL
-                        else -> QrKind.TEXT
-                    },
-                    urlOrText = trimmed,
-                    title = if (trimmed.startsWith("http", ignoreCase = true)) "SCAN LINK" else "QR CODE",
-                    subtitle = if (trimmed.length <= 42) trimmed else trimmed.take(39) + "..."
-                ),
+                qrConfig = QrPayloadHelper.configForSharedText(it.qrConfig, trimmed),
                 showQrSuggestionBanner = isQrLike,
                 suggestedQrText = trimmed
             )
@@ -542,6 +570,23 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun applyMismatchAutoRefit(detected: EzSignDeviceInfo) {
         val matched = detected.matchedModel ?: return
+        val savedSign = _uiState.value.reFlashPayload
+        if (savedSign != null) {
+            // Refit the saved sign itself and leave the design open in the Studio untouched
+            viewModelScope.launch {
+                val refitted = withContext(Dispatchers.Default) { savedSign.refitTo(matched) }
+                _uiState.update {
+                    if (it.reFlashPayload !== savedSign) return@update it // Cancelled while refitting
+                    it.copy(
+                        reFlashPayload = refitted,
+                        nfcModal = NfcModalState.WaitingForTag(
+                            "${savedSign.entry.title} refitted to ${matched.displayName} — tap again"
+                        )
+                    )
+                }
+            }
+            return
+        }
         _uiState.update {
             it.copy(
                 targetModel = matched,
@@ -553,9 +598,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun onTagDiscovered(tag: Tag) {
-        val modal = _uiState.value.nfcModal
-        when (modal) {
-            is NfcModalState.Hidden -> {
+        when (tagTapActionFor(_uiState.value.nfcModal)) {
+            TagTapAction.PASSIVE_READ -> {
                 val now = System.currentTimeMillis()
                 if (isPassiveReading || (now - lastPassiveReadFinishedMs) < 2000L) return
                 isPassiveReading = true
@@ -588,7 +632,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 })
             }
-            is NfcModalState.InspectWaiting, is NfcModalState.InspectResult -> {
+            TagTapAction.INSPECT -> {
                 nfcWriter.inspectTag(tag, object : EzSignNfcWriter.InspectCallback {
                     override fun onInspected(info: EzSignDeviceInfo) {
                         ensureCalibrationRegistered(info)
@@ -596,14 +640,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     }
 
                     override fun onError(error: String) {
-                        _uiState.update { it.copy(nfcModal = NfcModalState.Error(error)) }
+                        _uiState.update { it.copy(nfcModal = NfcModalState.Error(error, NfcErrorSource.INSPECT)) }
                     }
                 })
             }
-            is NfcModalState.WaitingForTag, is NfcModalState.Error -> {
-                executeNfcWrite(tag)
-            }
-            else -> Unit
+            TagTapAction.WRITE -> executeNfcWrite(tag)
+            TagTapAction.IGNORE -> Unit
         }
     }
 
@@ -685,7 +727,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 }
 
                 override fun onMismatch(deviceInfo: EzSignDeviceInfo) {
-                    _uiState.update { it.copy(nfcModal = NfcModalState.MismatchPrompt(deviceInfo, activeModel)) }
+                    _uiState.update { it.copy(nfcModal = NfcModalState.MismatchPrompt(deviceInfo, activeModel, isReFlash = reFlash != null)) }
                 }
 
                 override fun onSuccess(elapsedSeconds: Int, deviceInfo: EzSignDeviceInfo?) {
@@ -726,7 +768,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 }
 
                 override fun onError(error: String) {
-                    _uiState.update { it.copy(nfcModal = NfcModalState.Error(error)) }
+                    _uiState.update { it.copy(nfcModal = NfcModalState.Error(error, NfcErrorSource.WRITE)) }
                 }
             }
         )
