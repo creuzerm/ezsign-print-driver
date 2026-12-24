@@ -58,7 +58,7 @@ fun NfcModalDialog(
                     is NfcModalState.Writing -> "Writing to E-Paper"
                     is NfcModalState.MismatchPrompt -> "Display Mismatch Detected"
                     is NfcModalState.Success -> "E-Paper Updated!"
-                    is NfcModalState.Error -> "NFC Transfer Failed"
+                    is NfcModalState.Error -> if (modal.source == NfcErrorSource.INSPECT) "Tag Read Failed" else "NFC Transfer Failed"
                     is NfcModalState.InspectWaiting -> "Tap Tag to Inspect"
                     is NfcModalState.InspectResult -> "Tag Diagnostic Info"
                     is NfcModalState.Hidden -> ""
@@ -94,7 +94,13 @@ fun NfcModalDialog(
                             val detectedLabel = modal.detected.matchedModel?.displayName
                                 ?: "${modal.detected.reportedWidth}×${modal.detected.reportedHeight} (${modal.detected.bpp}bpp)"
                             Text("Canvas is sized for ${modal.current.displayName}, but the tapped hardware reported $detectedLabel (UID ${modal.detected.uidHex}).")
-                            Text("Auto-Refit will re-render your design to fit the tapped display so you can tap again cleanly.")
+                            Text(
+                                if (modal.isReFlash) {
+                                    "Auto-Refit will resize this saved sign to fit the tapped display. Fine detail and QR codes may lose quality, so check the result."
+                                } else {
+                                    "Auto-Refit will re-render your design to fit the tapped display so you can tap again cleanly."
+                                }
+                            )
                         }
                         is NfcModalState.Success -> {
                             Text("Completed in ${modal.elapsedSeconds} seconds.")
