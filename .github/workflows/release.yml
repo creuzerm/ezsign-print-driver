@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: write      # create the GitHub Release and upload assets
+      actions: read        # check that Build & Test passed on the commit being released
       id-token: write      # sign the build-provenance attestation
       attestations: write  # store the attestation
 
@@ -44,13 +45,18 @@ jobs:
           else
             TAG="${GITHUB_REF_NAME}"
           fi
-          if ! [[ "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?$ ]]; then
+          # Up to 9 digits per part, so the arithmetic below can't overflow and wrap.
+          if ! [[ "$TAG" =~ ^v([0-9]{1,9})\.([0-9]{1,9})\.([0-9]{1,9})(-[0-9A-Za-z.-]+)?$ ]]; then
             echo "::error::Release tag '$TAG' must look like v1.0.3 (optionally v1.0.3-beta1)."
             exit 1
           fi
           MAJOR=$((10#${BASH_REMATCH[1]}))
           MINOR=$((10#${BASH_REMATCH[2]}))
           PATCH=$((10#${BASH_REMATCH[3]}))
+          if [ "$MAJOR" -ge 210000 ]; then
+            echo "::error::Major version must be below 210000 so versionCode stays under Android's limit."
+            exit 1
+          fi
           if [ "$MINOR" -gt 99 ] || [ "$PATCH" -gt 99 ]; then
             echo "::error::Minor and patch must be 99 or below (versionCode = major*10000 + minor*100 + patch)."
             exit 1
@@ -60,6 +66,33 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "vcode=$VCODE" >> "$GITHUB_OUTPUT"
+
+      - name: Require a passing Build & Test run on this commit
+        # The release builds and runs unit tests but not the emulator UI tests, so it relies on
+        # the regular CI run having passed for exactly this commit.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          # A manual run builds the commit it was started from. If the typed tag already exists
+          # on a different commit, the APK would not match its tag, so refuse.
+          # Any lookup error stops the run (set -e), so a failed check never lets it through.
+          EXISTS=$(gh api "repos/$REPO/git/matching-refs/tags/$TAG" | jq --arg ref "refs/tags/$TAG" '[.[] | select(.ref == $ref)] | length')
+          if [ "$EXISTS" != "0" ]; then
+            TAG_SHA=$(gh api "repos/$REPO/commits/refs/tags/$TAG" --jq '.sha')
+            if [ "$TAG_SHA" != "$SHA" ]; then
+              echo "::error::Tag $TAG already points at $TAG_SHA, but this run would build $SHA. Start the run from the tag, or use a new tag."
+              exit 1
+            fi
+          fi
+          CONCLUSION=$(gh api "repos/$REPO/actions/workflows/build-apk.yml/runs?head_sha=$SHA&status=success&per_page=1" --jq '.total_count')
+          if [ "${CONCLUSION:-0}" -lt 1 ]; then
+            echo "::error::No successful Build & Test run (including the emulator UI tests) for $SHA. Wait for it to pass on main, then tag."
+            exit 1
+          fi
+          echo "Build & Test passed on $SHA."
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -114,9 +147,11 @@ jobs:
         run: rm -f "${RUNNER_TEMP}/release.jks"
 
       - name: Stage release artifacts and checksums
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
         run: |
           mkdir -p dist
-          APK_NAME="ezsign-print-driver-${{ steps.meta.outputs.tag }}-release.apk"
+          APK_NAME="ezsign-print-driver-${TAG}-release.apk"
           cp app/build/outputs/apk/release/app-release.apk "dist/${APK_NAME}"
           (cd dist && sha256sum "${APK_NAME}" > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt
@@ -129,8 +164,8 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          TAG="${{ steps.meta.outputs.tag }}"
           APK_NAME="ezsign-print-driver-${TAG}-release.apk"
           SHA256=$(awk '{print $1}' dist/SHA256SUMS.txt)
           cat > dist/RELEASE_NOTES.md <<EOF
@@ -149,7 +184,9 @@ jobs:
           - **One-Time Print Setup:** Open **Android Settings → Connections / Connected Devices → Printing** and toggle **Santek EZ-Sign NFC** on.
           EOF
 
+          # --target ties a new tag to the commit that was built, not the default branch's tip.
           gh release create "$TAG" \
+            --target "$GITHUB_SHA" \
             "dist/${APK_NAME}" \
             "dist/SHA256SUMS.txt" \
             --title "${TAG} — CI-Attested Release" \

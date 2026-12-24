@@ -35,6 +35,16 @@ object EzSignProtocol {
         0xF0.toByte(), 0xDE.toByte(), 0x00.toByte(), 0x00.toByte(), 0x01.toByte()
     )
 
+    /** Largest width or height accepted from a tag; the biggest known display is 800 × 480. */
+    const val MAX_REPORTED_EDGE = 1600
+
+    /**
+     * The status byte of a POLL STATUS reply, or null when the reply holds only the two
+     * status-word bytes (or failed), so the caller keeps polling.
+     */
+    fun pollStatusByte(res: ByteArray): Int? =
+        if (res.size >= 3 && isSwSuccess(res)) res[0].toInt() and 0xFF else null
+
     fun isSwSuccess(res: ByteArray): Boolean {
         if (res.size < 2) return false
         val sw1 = res[res.size - 2].toInt() and 0xFF
@@ -92,6 +102,13 @@ object EzSignProtocol {
                 }
             }
             idx += len
+        }
+
+        // A faulty or hostile tag can claim up to 65535 px per side, and the 2.13" path sizes
+        // its bitmap from these values. Anything past MAX_REPORTED_EDGE is treated as unknown.
+        if (width !in 0..MAX_REPORTED_EDGE || height !in 0..MAX_REPORTED_EDGE) {
+            width = 0
+            height = 0
         }
 
         val colorMode = if (bpp == 1) EzSignColorMode.TWO_COLOR else EzSignColorMode.FOUR_COLOR

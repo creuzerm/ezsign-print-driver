@@ -207,12 +207,9 @@ class EzSignNfcWriter(private val context: Context) {
                             isoDep.transceive(EzSignProtocol.APDU_SELECT_AID)
                         }
                         val pollRes = isoDep.transceive(EzSignProtocol.APDU_POLL_STATUS)
-                        if (EzSignProtocol.isSwSuccess(pollRes) && pollRes.isNotEmpty()) {
-                            val statusByte = pollRes[0].toInt() and 0xFF
-                            if (statusByte == 0x00) {
-                                completed = true
-                                break
-                            }
+                        if (EzSignProtocol.pollStatusByte(pollRes) == 0x00) {
+                            completed = true
+                            break
                         }
                     } catch (e: Exception) {
                         Log.w(TAG, "Transient poll glitch (continuing without re-AUTH): ${e.message}")

@@ -115,10 +115,9 @@ Alternatively, use Obtainium's **Import / Export → Import Config** with the JS
 </details>
 
 > [!NOTE]
-> **Android Developer Verification (2027+) & Hardware Note:**
-> Starting in January 2027, Google's **Android Developer Verification** expands globally on Google-certified Android devices (Android 8+), flagging unregistered sideloaded APKs (including Obtainium and direct GitHub releases; see [keepandroidopen.org](https://keepandroidopen.org/) for community context).
-> - **Stock Google-certified Android:** You can continue using Obtainium and direct APK updates by completing Google's one-time **Advanced Flow** (*Settings → Developer Options → Allow apps from unverified developers*, which requires screen-lock confirmation and a one-time 24-hour cooldown).
-> - **ADB & Uncertified ROMs:** Installing via `adb install` remains completely exempt with no cooldown, and uncertified AOSP builds (e.g., GrapheneOS, LineageOS) are unaffected.
+> **Android Developer Verification & Hardware Note:**
+> Google is requiring sideloaded apps on certified Android devices to come from verified developers, which affects APKs from Obtainium and GitHub releases (see [keepandroidopen.org](https://keepandroidopen.org/) for community context).
+> - **Installing from unverified developers:** Google's [March 2026 announcement](https://android-developers.googleblog.com/2026/03/android-developer-verification.html) describes an "advanced flow": turn on developer mode, confirm no one is pressuring you, restart, wait one day the first time, then confirm with your fingerprint, face or PIN. You can then allow such installs for 7 days or indefinitely, with a warning before each one. Check Google's current guidance if an update blocks installing or updating this app.
 > - **NFC Hardware Required:** Writing to Santek EZ-Sign displays requires a device with a built-in NFC radio (for example, Amazon Fire tablets do not include NFC hardware).
 
 ---
@@ -157,7 +156,7 @@ Alternatively, use Obtainium's **Import / Export → Import Config** with the JS
 
 ### CI & Releases
 - **[Build & Test](.github/workflows/build-apk.yml)** runs unit tests, Android Lint and a debug build, plus Compose UI tests on an Android 14 emulator, on every push and pull request to `main`.
-- **[Release](.github/workflows/release.yml)** runs on `v*` tags (or manual dispatch). It checks the tag looks like `vX.Y.Z` with minor and patch at 99 or below, fails if the signing keystore secret is missing, runs unit tests and lint, builds the signed APK, attests its provenance and publishes it with `SHA256SUMS.txt`. It does not run the emulator UI tests, so check that **Build & Test** passed on the commit before tagging.
+- **[Release](.github/workflows/release.yml)** runs on `v*` tags (or manual dispatch). It checks the tag looks like `vX.Y.Z` with minor and patch at 99 or below, fails if the signing keystore secret is missing, runs unit tests and lint, builds the signed APK, attests its provenance and publishes it with `SHA256SUMS.txt`. It does not run the emulator UI tests itself; instead it stops unless **Build & Test** (which does) passed on the same commit, so wait for that run on `main` before tagging. A manual run also stops if the typed tag already exists on a different commit, and a new tag is created on the commit that was built.
 - Both workflows use a read-only token by default (the release job alone can write releases and attestations), don't keep checkout credentials, and pass tag names and secrets through environment variables rather than pasting them into scripts.
 
 ---
