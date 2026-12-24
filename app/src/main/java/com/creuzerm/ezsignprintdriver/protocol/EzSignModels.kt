@@ -157,6 +157,13 @@ enum class EzSignDisplayModel(
         refreshBudgetSeconds = 18
     );
 
+    /** Canvas width and height for the requested orientation. */
+    fun canvasSize(portrait: Boolean): Pair<Int, Int> {
+        val long = maxOf(logicalWidth, logicalHeight)
+        val short = minOf(logicalWidth, logicalHeight)
+        return if (portrait) short to long else long to short
+    }
+
     companion object {
         fun find(family: EzSignSizeFamily, colorMode: EzSignColorMode): EzSignDisplayModel {
             return entries.first { it.sizeFamily == family && it.colorMode == colorMode }
