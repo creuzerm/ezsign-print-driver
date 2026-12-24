@@ -18,10 +18,7 @@ updates:
       interval: "monthly"
       time: "09:00"
       timezone: "America/New_York"
-    # Paused at 0 until the December 2026 toolchain refresh is merged, because Dependabot would
-    # otherwise open pull requests for the same libraries. Set it to 5 in that change.
-    # Security updates are not affected by this limit.
-    open-pull-requests-limit: 0
+    open-pull-requests-limit: 5
     groups:
       # Versions that have to move together go in one pull request.
       build-tools:

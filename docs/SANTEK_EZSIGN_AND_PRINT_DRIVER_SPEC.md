@@ -257,17 +257,17 @@ Expose virtual printers for each size/color family (or a unified `"Santek EZ-Sig
 
 ## 9. Android Build & Toolchain Configuration
 
-Pinned Android Gradle / Compose toolchain compatible with JDK 17/18 and Android SDK 34:
+Pinned Android Gradle / Compose toolchain for JDK 17 or newer and Android SDK 37.2:
 
 | Component | Pinned Version / Setting |
 | :--- | :--- |
-| **Gradle Wrapper** | `8.7` (`-Xmx4096m` optional) |
-| **Android Gradle Plugin (AGP)** | `8.5.2` |
-| **Kotlin & Compose Compiler Plugin** | `2.0.21` |
-| **SDK / Build Tools** | `compileSdk = 34`, `buildToolsVersion = "34.0.0"`, `minSdk = 26`, `targetSdk = 34` |
+| **Gradle Wrapper** | `9.8.1` (`-Xmx4096m` optional) |
+| **Android Gradle Plugin (AGP)** | `9.4.1` |
+| **Kotlin & Compose Compiler Plugin** | `2.5.0` |
+| **SDK / Build Tools** | `compileSdk` 37.2, `buildToolsVersion = "36.0.0"`, `minSdk = 26`, `targetSdk = 34` |
 | **Java Target** | `JavaVersion.VERSION_17` |
-| **Jetpack Compose BOM** | `2024.09.03` (`material3`, `material-icons-extended`, `ui-tooling`) |
-| **AndroidX Core / Activity / Lifecycle** | `core-ktx:1.13.1`, `activity-compose:1.9.2`, `lifecycle-runtime-ktx:2.8.6`, `lifecycle-viewmodel-compose:2.8.6` |
+| **Jetpack Compose BOM** | `2026.12.00` (`material3`, `material-icons-extended`, `ui-tooling`) |
+| **AndroidX Core / Activity / Lifecycle** | `core-ktx:1.20.0`, `activity-compose:1.13.1`, `lifecycle-runtime-ktx:2.11.1`, `lifecycle-viewmodel-compose:2.11.1` |
 | **Window / Foldable Support** | `androidx.window:window:1.3.0` (optional `FoldingFeature` / responsive `WindowSizeClass`) |
-| **QR Generation** | `com.google.zxing:core:3.5.3` |
-| **Unit Testing** | `junit:4.13.2`, `org.json:20240303`, `testOptions { unitTests.isReturnDefaultValues = true }` |
+| **QR Generation** | `com.google.zxing:core:3.5.4` |
+| **Unit Testing** | `junit:4.13.2`, `org.json:20261213`, `testOptions { unitTests.isReturnDefaultValues = true }` |

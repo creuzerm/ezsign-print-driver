@@ -138,9 +138,9 @@ Alternatively, use Obtainium's **Import / Export → Import Config** with the JS
 ## Building from Source
 
 ### Requirements
-- **JDK 17 or 18**
-- **Android SDK 34** (`compileSdk = 34`, `build-tools;34.0.0`)
-- Gradle Wrapper (`8.7`) included in the repo
+- **JDK 17 or newer**
+- **Android SDK 37.2** (`compileSdk` 37.2, `build-tools;36.0.0`)
+- Gradle Wrapper (`9.8.1`) included in the repo
 
 ### Steps
 1. Ensure `ANDROID_HOME` is set (or create a local `local.properties` with `sdk.dir=/path/to/Android/Sdk`; `local.properties` is git-ignored).
@@ -152,7 +152,7 @@ Alternatively, use Obtainium's **Import / Export → Import Config** with the JS
    ```bash
    ./gradlew assembleDebug
    ```
-   Output APK: `app/build/outputs/apk/debug/app-debug.apk`
+   Output APK: `app/build/outputs/apk/debug/app-debug.apk`. It has its own app ID (`.debug`), so it installs beside a released copy and leaves its history and calibrations alone.
 
 ### CI & Releases
 - **[Build & Test](.github/workflows/build-apk.yml)** runs unit tests, Android Lint and a debug build, plus Compose UI tests on an Android 14 emulator, on every push and pull request to `main`.
