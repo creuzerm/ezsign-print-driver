@@ -4,9 +4,12 @@ import com.creuzerm.ezsignprintdriver.data.BadgeCalibration
 import com.creuzerm.ezsignprintdriver.data.CalibrationStore
 import com.creuzerm.ezsignprintdriver.printservice.ActivePrintJobInfo
 import com.creuzerm.ezsignprintdriver.protocol.CompressionMode
+import com.creuzerm.ezsignprintdriver.protocol.EzSignDeviceInfo
 import com.creuzerm.ezsignprintdriver.protocol.EzSignDisplayModel
+import com.creuzerm.ezsignprintdriver.render.QrPayloadHelper
 import com.creuzerm.ezsignprintdriver.render.SourceMode
 import com.creuzerm.ezsignprintdriver.ui.PassiveReadGate
+import com.creuzerm.ezsignprintdriver.ui.needsUnknownDisplayConfirm
 import com.creuzerm.ezsignprintdriver.ui.nfcBlockedMessage
 import com.creuzerm.ezsignprintdriver.ui.writeBelongsToPrintJob
 import java.io.File
@@ -17,7 +20,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Regression tests for the PRD section 8 gaps G-5, G-8, G-9, G-13 and G-14. */
+/** Regression tests for the PRD section 8 gaps G-5 to G-10, G-13 and G-14. */
 class KnownGapsTest {
 
     private val job = ActivePrintJobInfo(
@@ -81,4 +84,53 @@ class KnownGapsTest {
         assertNull("short pause after a read", gate.tryStart(nowMs = 11_000L))
         assertNotNull(gate.tryStart(nowMs = 12_500L))
     }
+
+    @Test
+    fun qrCodes_haveTheStandardFourModuleBorder() {
+        // G-6: a version 1 code is 21 modules wide; four blank modules each side make 29.
+        val matrix = QrPayloadHelper.encodeQrMatrix("HELLO", 1)
+        assertEquals(21 + 2 * QrPayloadHelper.QUIET_ZONE_MODULES, matrix.width)
+        assertEquals(4, QrPayloadHelper.QUIET_ZONE_MODULES)
+        assertFalse("corner module is blank", matrix[0, 0])
+        assertTrue("finder pattern starts after the border", matrix[4, 4])
+    }
+
+    @Test
+    fun aQrCodeTooBigForItsSpace_isCaught() {
+        assertEquals(3, QrPayloadHelper.modulePixels(29, 90f))
+        assertEquals(1, QrPayloadHelper.modulePixels(29, 29f))
+        assertEquals("would be clipped", 0, QrPayloadHelper.modulePixels(29, 28f))
+        assertEquals(0, QrPayloadHelper.modulePixels(0, 100f))
+    }
+
+    @Test
+    fun anUnrecognizedDisplay_warnsBeforeWriting() {
+        val known = deviceInfo(EzSignDisplayModel.entries.first())
+        val unknown = deviceInfo(null)
+        assertFalse(needsUnknownDisplayConfirm(known, confirmed = false))
+        assertTrue("size matches no profile", needsUnknownDisplayConfirm(unknown, confirmed = false))
+        assertTrue("size could not be read", needsUnknownDisplayConfirm(null, confirmed = false))
+        assertFalse("user chose Write Anyway", needsUnknownDisplayConfirm(unknown, confirmed = true))
+        assertFalse(needsUnknownDisplayConfirm(null, confirmed = true))
+    }
+
+    @Test
+    fun rotate180_togglesOnAndOff() {
+        assertEquals(180, CalibrationStore.toggledRotation(0))
+        assertEquals(0, CalibrationStore.toggledRotation(180))
+        assertEquals(0, CalibrationStore.toggledRotation(-180))
+        assertEquals(180, CalibrationStore.toggledRotation(90))
+    }
+
+    private fun deviceInfo(model: EzSignDisplayModel?) = EzSignDeviceInfo(
+        uidHex = "04A1B2C3",
+        deviceName = "EZ-Sign",
+        reportedWidth = 123,
+        reportedHeight = 45,
+        bpp = 2,
+        numColorsByte = 2,
+        imageOrientation = 0,
+        rawHex = "",
+        matchedModel = model
+    )
 }

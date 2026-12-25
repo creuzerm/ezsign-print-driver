@@ -198,7 +198,17 @@ object QrPayloadHelper {
         }
     }
 
-    fun encodeQrMatrix(content: String, sizePx: Int = 64, marginModules: Int = 1): BitMatrix {
+    /** The blank border around a QR code, in modules. The QR standard calls for four (G-6). */
+    const val QUIET_ZONE_MODULES = 4
+
+    /**
+     * Whole pixels per module when a code of [modules] modules (border included) is drawn in [sidePx], or 0 when it
+     * can't fit at one pixel per module and would be clipped.
+     */
+    fun modulePixels(modules: Int, sidePx: Float): Int =
+        if (modules <= 0) 0 else (sidePx / modules).toInt()
+
+    fun encodeQrMatrix(content: String, sizePx: Int = 64, marginModules: Int = QUIET_ZONE_MODULES): BitMatrix {
         val safe = content.ifBlank { " " }
         val hints = mapOf(EncodeHintType.MARGIN to marginModules)
         return MultiFormatWriter().encode(safe, BarcodeFormat.QR_CODE, sizePx, sizePx, hints)
@@ -882,7 +892,7 @@ object CanvasComposer {
         }
 
         val payload = QrPayloadHelper.buildPayload(cfg)
-        val matrix = runCatching { QrPayloadHelper.encodeQrMatrix(payload, 1, marginModules = 1) }.getOrNull()
+        val matrix = runCatching { QrPayloadHelper.encodeQrMatrix(payload, 1) }.getOrNull()
 
         val hasTitle = cfg.title.isNotBlank()
         val hasSubtitle = cfg.subtitle.isNotBlank()
@@ -894,6 +904,10 @@ object CanvasComposer {
                 val qrSide = (h - pad * 2.2f).roundToInt().coerceAtLeast(40)
                 val qrLeft = pad.toFloat() + 2f
                 val qrTop = (h - qrSide) / 2f
+                if (QrPayloadHelper.modulePixels(matrix.width, qrSide.toFloat()) == 0) {
+                    drawQrTooLong(canvas, w, h, qrCol.argb)
+                    return
+                }
                 drawCrispBitMatrix(canvas, matrix, qrLeft, qrTop, qrSide.toFloat(), qrSide.toFloat(), qrCol.argb, bg.argb)
 
                 val textLeft = qrLeft + qrSide + pad
@@ -906,6 +920,10 @@ object CanvasComposer {
                 val maxQr = min((w - pad * 2.4f), (h - pad * 2.4f - reserveTop - reserveBottom)).roundToInt().coerceAtLeast(40)
                 val qrLeft = (w - maxQr) / 2f
                 val qrTop = pad + reserveTop + ((h - pad * 2 - reserveTop - reserveBottom) - maxQr) / 2f
+                if (QrPayloadHelper.modulePixels(matrix.width, maxQr.toFloat()) == 0) {
+                    drawQrTooLong(canvas, w, h, qrCol.argb)
+                    return
+                }
                 drawCrispBitMatrix(canvas, matrix, qrLeft, qrTop, maxQr.toFloat(), maxQr.toFloat(), qrCol.argb, bg.argb)
 
                 if (hasTitle) {
@@ -929,7 +947,22 @@ object CanvasComposer {
                     canvas.drawText(cfg.subtitle.trim(), w / 2f, h - pad - 4f, p)
                 }
             }
+        } else {
+            drawQrTooLong(canvas, w, h, qrCol.argb)
         }
+    }
+
+    /** Shown in place of a code that can't be made or won't fit, so it never just goes missing (G-6). */
+    private fun drawQrTooLong(canvas: Canvas, w: Int, h: Int, textArgb: Int) {
+        val p = Paint().apply {
+            color = textArgb
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            textSize = (min(w, h) * 0.08f).coerceIn(10f, 24f)
+            isAntiAlias = false
+        }
+        canvas.drawText("QR text too long", w / 2f, h / 2f - p.textSize * 0.2f, p)
+        canvas.drawText("for this display", w / 2f, h / 2f + p.textSize * 1.0f, p)
     }
 
     private fun drawQrSideCaption(
@@ -1108,10 +1141,11 @@ object CanvasComposer {
 
         if (overlay.cornerQrPosition != CornerQrPosition.NONE && overlay.cornerQrPayload.isNotBlank()) {
             val matrix = runCatching {
-                QrPayloadHelper.encodeQrMatrix(overlay.cornerQrPayload, 1, marginModules = 1)
+                QrPayloadHelper.encodeQrMatrix(overlay.cornerQrPayload, 1)
             }.getOrNull()
-            if (matrix != null) {
-                val qrTarget = max(36, (min(width, height) * 0.28f).roundToInt())
+            // Grow the corner code up to the display's short side if it needs to; skip it only if it can't fit at all.
+            val qrTarget = matrix?.let { max(max(36, (min(width, height) * 0.28f).roundToInt()), max(it.width, it.height)) } ?: 0
+            if (matrix != null && qrTarget <= min(width, height)) {
                 val modulePx = max(1, qrTarget / max(matrix.width, matrix.height))
                 val boxW = modulePx * matrix.width
                 val boxH = modulePx * matrix.height

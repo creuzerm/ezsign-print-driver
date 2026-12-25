@@ -64,6 +64,7 @@ sealed class NfcModalState {
         val current: EzSignDisplayModel,
         val isReFlash: Boolean = false
     ) : NfcModalState()
+    data class UnknownDisplayPrompt(val detected: EzSignDeviceInfo?, val current: EzSignDisplayModel) : NfcModalState()
     data class Success(val elapsedSeconds: Int, val deviceInfo: EzSignDeviceInfo?) : NfcModalState()
     data class Error(val message: String, val source: NfcErrorSource) : NfcModalState()
     data object InspectWaiting : NfcModalState()
@@ -83,8 +84,16 @@ fun tagTapActionFor(modal: NfcModalState): TagTapAction = when (modal) {
         NfcErrorSource.WRITE -> TagTapAction.WRITE
         NfcErrorSource.INSPECT -> TagTapAction.INSPECT
     }
-    is NfcModalState.Writing, is NfcModalState.MismatchPrompt, is NfcModalState.Success -> TagTapAction.IGNORE
+    is NfcModalState.Writing, is NfcModalState.MismatchPrompt, is NfcModalState.UnknownDisplayPrompt,
+    is NfcModalState.Success -> TagTapAction.IGNORE
 }
+
+/**
+ * True when the tapped display's size couldn't be confirmed (no metadata, or a size no profile matches) and the user
+ * hasn't yet chosen to write with the selected profile anyway. The app then warns instead of writing blind (G-7).
+ */
+fun needsUnknownDisplayConfirm(deviceInfo: EzSignDeviceInfo?, confirmed: Boolean): Boolean =
+    !confirmed && deviceInfo?.matchedModel == null
 
 /**
  * Tracks the one passive (Tap-to-Read) read in flight. A write, an inspection or a cancel stops that read without
@@ -215,6 +224,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private var renderJob: Job? = null
 
     private val passiveRead = PassiveReadGate()
+
+    /** Set when the user chose "Write Anyway" for a display the app couldn't recognize; cleared for each new write. */
+    @Volatile
+    private var unknownDisplayConfirmed = false
 
     init {
         viewModelScope.launch {
@@ -576,6 +589,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun startNfcWrite() {
         val state = _uiState.value
         if (state.composed == null) return
+        unknownDisplayConfirmed = false
         _uiState.update {
             it.copy(
                 reFlashPayload = null,
@@ -594,6 +608,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         val model = EzSignDisplayModel.fromId(entry.modelId)
+        unknownDisplayConfirmed = false
         _uiState.update {
             it.copy(
                 reFlashPayload = ReFlashPayload(entry, indices, model),
@@ -624,7 +639,16 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun dismissNfcModal() {
         abandonPassiveRead()
         nfcWriter.cancel()
+        unknownDisplayConfirmed = false
         _uiState.update { it.copy(nfcModal = NfcModalState.Hidden, reFlashPayload = null) }
+    }
+
+    /** The user chose to write with the selected profile to a display the app couldn't recognize. */
+    fun confirmUnknownDisplay(prompt: NfcModalState.UnknownDisplayPrompt) {
+        unknownDisplayConfirmed = true
+        _uiState.update {
+            it.copy(nfcModal = NfcModalState.WaitingForTag("Tap again to write as ${prompt.current.displayName}"))
+        }
     }
 
     fun applyMismatchAutoRefit(detected: EzSignDeviceInfo) {
@@ -731,6 +755,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         return@writePrepared ResolvedNfcJob.Mismatch(deviceInfo)
                     }
                 }
+                if (needsUnknownDisplayConfirm(deviceInfo, unknownDisplayConfirmed)) {
+                    return@writePrepared ResolvedNfcJob.Unrecognized(deviceInfo)
+                }
 
                 val cal = deviceInfo?.uidHex?.let { calibrationStore.get(it) }
                 val flipH = cal?.flipHOverride ?: activeModel.defaultFlipH
@@ -788,6 +815,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
                 override fun onMismatch(deviceInfo: EzSignDeviceInfo) {
                     _uiState.update { it.copy(nfcModal = NfcModalState.MismatchPrompt(deviceInfo, activeModel, isReFlash = reFlash != null)) }
+                }
+
+                override fun onUnrecognized(deviceInfo: EzSignDeviceInfo?) {
+                    _uiState.update { it.copy(nfcModal = NfcModalState.UnknownDisplayPrompt(deviceInfo, activeModel)) }
                 }
 
                 override fun onSuccess(elapsedSeconds: Int, deviceInfo: EzSignDeviceInfo?) {
