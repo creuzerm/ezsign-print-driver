@@ -389,6 +389,7 @@ fun EzSignStudioApp(
 
         NfcModalDialog(
             modal = state.nfcModal,
+            isNfcAvailable = state.isNfcAvailable,
             isNfcEnabled = state.isNfcEnabled,
             onOpenNfcSettings = onOpenNfcSettings,
             onAutoRefit = { mismatch -> viewModel.applyMismatchAutoRefit(mismatch.detected) },

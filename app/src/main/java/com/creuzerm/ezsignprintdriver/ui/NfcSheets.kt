@@ -29,15 +29,24 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
+/** Why a write can't start, or null when NFC is ready (G-8: a phone without NFC said "turned off"). */
+internal fun nfcBlockedMessage(isNfcAvailable: Boolean, isNfcEnabled: Boolean): String? = when {
+    !isNfcAvailable -> "This phone has no NFC, so it can't write to the display. Use a phone that has NFC."
+    !isNfcEnabled -> "NFC is turned off on this phone. Enable NFC in Settings, then hold the back of your phone steady against the display."
+    else -> null
+}
+
 @Composable
 fun NfcModalDialog(
     modal: NfcModalState,
+    isNfcAvailable: Boolean = true,
     isNfcEnabled: Boolean,
     onOpenNfcSettings: () -> Unit,
     onAutoRefit: (NfcModalState.MismatchPrompt) -> Unit,
     onDismiss: () -> Unit
 ) {
     if (modal is NfcModalState.Hidden) return
+    val blockedMessage = if (modal is NfcModalState.WaitingForTag) nfcBlockedMessage(isNfcAvailable, isNfcEnabled) else null
 
     AlertDialog(
         onDismissRequest = {
@@ -68,8 +77,8 @@ fun NfcModalDialog(
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!isNfcEnabled && modal is NfcModalState.WaitingForTag) {
-                    Text("NFC is turned off on this phone. Enable NFC in Settings, then hold the back of your phone steady against the display.")
+                if (blockedMessage != null) {
+                    Text(blockedMessage)
                 } else {
                     when (modal) {
                         is NfcModalState.WaitingForTag -> {
@@ -133,7 +142,7 @@ fun NfcModalDialog(
         },
         confirmButton = {
             when {
-                !isNfcEnabled && modal is NfcModalState.WaitingForTag -> {
+                blockedMessage != null && isNfcAvailable -> {
                     Button(onClick = onOpenNfcSettings) { Text("NFC Settings") }
                 }
                 modal is NfcModalState.MismatchPrompt -> {

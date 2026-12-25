@@ -12,10 +12,10 @@ To claim an item, put your name and branch next to it and push that change befor
 
 ## Maintenance
 - **Raise `targetSdk` above 34.** `targetSdk` stays at 34, which sideloading allows, because raising it changes behaviour. 35 makes every screen draw edge to edge; 36 turns on predictive back and ignores fixed orientation and size limits on large screens. Check NFC writing and rotation on a phone afterwards.
-- **Pin GitHub Actions to commit SHAs** (version in a comment). `.github/dependabot.yml` is in place and will keep the pins current.
 - **Tests:** unit tests cover the protocol and tag-reply parsing. Add tests for `CanvasComposer`, `ColorQuantizer` edge cases and the print-service bridge (these need Robolectric for `Bitmap` and `Canvas`).
 
 ## Done
+- 2026-12-25 (`claude`): Closed PRD gaps G-5, G-8, G-9, G-11, G-13, G-14 and G-15. Only a write of the print job's own document finishes that job (not a re-flash or another design); a phone without NFC says so instead of "NFC is turned off"; the default compression is kept between launches; colour swatches are 48 dp with spoken names; editing a display's label keeps its place in the list; a write or inspection that cuts off Tap-to-Read no longer leaves it stuck; the "Ready to Print" notice goes away when its job finishes or is cancelled in the Studio. GitHub Actions are pinned to commit SHAs (Dependabot keeps them current). Covered by `KnownGapsTest`, except the swatches and the notice. Not tried on a phone or a real sign.
 - 2026-12-24 (`claude`): Debug builds have their own app ID (`.debug`) and names, so a test build installs beside the released app and leaves its history and calibrations alone. The release is unchanged. Not tried on a phone.
 - 2026-12-24 (`claude`): Build tools and libraries updated and Gradle download checksum added: AGP 9.4.1, Gradle 9.8.1 (with checksum), Kotlin 2.5.0, `compileSdk` 37.2, Compose BOM 2026.12.00 and current AndroidX libraries. Same versions as the other three Android repos. Not tried on a phone; verified by CI only.
 - 2026-12-24 (`claude`): Dependabot alerts and security updates turned on.

@@ -140,10 +140,7 @@ class EzSignPrintService : PrintService() {
         runCatching { nm.notify(NOTIFICATION_ID, notification) }
     }
 
-    private fun dismissNotification() {
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        runCatching { nm.cancel(NOTIFICATION_ID) }
-    }
+    private fun dismissNotification() = dismissHandoffNotification(this)
 
     private inner class EzSignDiscoverySession : PrinterDiscoverySession() {
         override fun onStartPrinterDiscovery(priorityList: MutableList<PrinterId>) {
@@ -199,4 +196,10 @@ class EzSignPrintService : PrintService() {
             addPrinters(listOf(printer))
         }
     }
+}
+
+/** Removes the "Ready to Print" notice once its job is finished or cancelled anywhere (G-15). */
+fun dismissHandoffNotification(context: Context) {
+    val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+    runCatching { nm.cancel(EzSignPrintService.NOTIFICATION_ID) }
 }
