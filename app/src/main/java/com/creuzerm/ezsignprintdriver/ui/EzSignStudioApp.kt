@@ -393,6 +393,7 @@ fun EzSignStudioApp(
             isNfcEnabled = state.isNfcEnabled,
             onOpenNfcSettings = onOpenNfcSettings,
             onAutoRefit = { mismatch -> viewModel.applyMismatchAutoRefit(mismatch.detected) },
+            onConfirmUnknownDisplay = viewModel::confirmUnknownDisplay,
             onDismiss = viewModel::dismissNfcModal
         )
     }

@@ -160,7 +160,7 @@ These controls apply to images and PDFs. Text and QR cards use direct palette co
 | **TX-4** | **Quick Presets.** Name Badge, Desk Nameplate, Price Tag, Sale Tag, In a Meeting, Available, Scan / Info QR, and Wi-Fi QR. One tap loads an editable design. | P0 | Shipped |
 | **TX-5** | **Adaptive layouts.** Price Tags use a side-by-side layout on wide shelf-tag canvases and a stacked layout elsewhere. QR Cards place captions beside or around the code to suit the canvas. | P1 | Shipped |
 | **QR-1** | **QR types.** URL, Wi-Fi (WPA, WEP, or open), contact (name, phone, email), and plain text, with optional title, subtitle, border, and pigment colors. | P0 | Shipped |
-| **QR-2** | **Scannability.** Modules use whole pixels and a compliant quiet zone. A payload too large for the canvas is reported to the user. | P0 | Partial ([G-6](#8-known-gaps)) |
+| **QR-2** | **Scannability.** Modules use whole pixels and a compliant quiet zone. A payload too large for the canvas is reported to the user. | P0 | Shipped |
 | **OV-1** | **Overlays.** Top or bottom banner, frame border of `0–12 px`, and a corner QR stamp (bottom right, bottom left, or top right). Drawn after dithering to stay sharp; not applied to the test pattern. | P1 | Shipped |
 
 ### 6.5 NFC Reading & Writing
@@ -169,7 +169,7 @@ These controls apply to images and PDFs. Text and QR cards use direct palette co
 | :--- | :--- | :--- | :--- |
 | **NF-1** | **Tap-to-Read.** Reads and selects the matching profile without altering the display. Shows reading, detected, and error states, and offers **Write**. | P0 | Shipped |
 | **NF-2** | **Explicit write.** Pixels are never sent unless the user has pressed **Write** or **Flash**. | P0 | Shipped |
-| **NF-3** | **Mismatch protection.** Before sending pixels, the app compares the recognized size and color mode with the design. On mismatch it offers **Auto-Refit & Retry** or **Cancel**, and preserves the content being written. | P0 | Partial ([G-7](#8-known-gaps)) |
+| **NF-3** | **Mismatch protection.** Before sending pixels, the app compares the recognized size and color mode with the design. On mismatch it offers **Auto-Refit & Retry** or **Cancel**, and preserves the content being written. | P0 | Shipped |
 | **NF-4** | **Guided transfer.** Shows alignment guidance, stage, block count, percentage, elapsed and expected refresh time, and **Cancel Transfer**. The screen stays on. | P0 | Shipped |
 | **NF-5** | **Trustworthy completion.** Success, haptic feedback, and history appear only after the display reports that its refresh is complete. A timeout is reported as an error. | P0 | Shipped |
 | **NF-6** | **Recovery.** Brief connection loss during refresh is retried without re-authenticating. After an error, the user can tap again to retry. | P0 | Shipped |
@@ -182,7 +182,7 @@ These controls apply to images and PDFs. Text and QR cards use direct palette co
 | :--- | :--- | :--- | :--- |
 | **CA-1** | **Automatic registration.** Any successful tag read that returns a UID saves the display locally, keeping existing user settings. | P1 | Shipped |
 | **CA-2** | **Per-display settings.** Editable label, Flip H, Flip V, and compression, applied by UID on every write. Entries can be deleted. | P0 | Shipped |
-| **CA-3** | **Per-display rotation.** The user can set a rotation offset. | P1 | Partial ([G-10](#8-known-gaps)) |
+| **CA-3** | **Per-display rotation.** The user can turn a display's output 180° for a display mounted upside down. Quarter turns are not offered, because they would crop non-square displays. | P1 | Shipped |
 | **CA-4** | **Test pattern.** Shows available pigment swatches, corner labels, an UP marker, and size/color information. | P0 | Shipped |
 | **CA-5** | **Tag Inspector.** Shows matched model, device name, UID, reported dimensions, color depth, orientation, and raw metadata without writing. | P1 | Shipped |
 
@@ -229,15 +229,13 @@ A requirement is done when its acceptance criteria pass, automated tests cover a
 
 Found by code review on 2026-12-24. They have not been reproduced on a device.
 
+G-6, G-7 and G-10 were fixed later on 2026-12-25, with the owner's choices: QR codes have the standard four-module border, and a code that can't be made or won't fit shows "QR text too long for this display" in its place; a display whose size can't be confirmed gets a **Display Not Recognized** warning with **Write Anyway** and **Cancel**; each display has a **Rotate 180°** control beside Flip. Covered by `KnownGapsTest`; not tried on a phone or a real sign.
+
 G-5, G-8, G-9, G-11, G-13, G-14 and G-15 were fixed on 2026-12-25 and removed from this list: a re-flash or another design finishing the print job, a phone without NFC being told to turn NFC on, the default compression not being saved, small unnamed colour swatches, a label edit reordering the displays, Tap-to-Read getting stuck after a write, and the print notice staying after its job ended. Covered by `KnownGapsTest`, except the swatches and the notice; not tried on a phone.
 
 G-1 to G-4 and G-12 were fixed on 2026-12-24 and removed from this list: false success after a refresh timeout, placeholder data in shared Wi-Fi and contact QR codes, Auto-Refit replacing a saved sign, app data included in Android backup, and a failed inspection leading to a write. Automated tests cover all except the backup change. **None has been checked on a physical display or phone yet.**
 
-| ID | Gap | Impact | Priority |
-| :--- | :--- | :--- | :--- |
-| **G-6** | QR codes use a one-module quiet zone; the QR standard calls for four. Codes that cannot be generated fail silently, and oversized codes are not checked for fit. | Some codes may be hard to scan, clipped, or missing. | P1 |
-| **G-7** | If the tag's size is not recognized or its metadata cannot be read, the write continues with the selected profile. | Pixels may be sent to an unsupported display without warning. | P1 |
-| **G-10** | A rotation offset is stored and applied, but there is no control to change it. | Displays that need rotation cannot be calibrated. | P1 |
+No gaps from that review are open.
 
 ---
 
@@ -250,8 +248,8 @@ G-1 to G-4 and G-12 were fixed on 2026-12-24 and removed from this list: false s
 | **3. System printing** | Print service, Studio handoff, job progress | Done |
 | **4. Signs and calibration** | QR, overlays, cleanup, history, calibration, test pattern, fast compression | Done, except HS-3 and gaps above |
 | **5. Presets and distribution** | Quick Presets, UI tests, attested releases, Obtainium support | Done |
-| **6. Trust and correctness (proposed next)** | G-1 to G-5, G-12 to G-14 (fixed, hardware check pending); G-6, G-7 | In progress |
-| **7. Calibration and accessibility (proposed)** | G-8, G-9, G-11, G-15 (fixed, hardware check pending); G-10, QR scan and performance baselines | In progress |
+| **6. Trust and correctness (proposed next)** | G-1 to G-7, G-12 to G-14 (fixed, hardware check pending) | Done, hardware check pending |
+| **7. Calibration and accessibility (proposed)** | G-8 to G-11, G-15 (fixed, hardware check pending); QR scan and performance baselines | In progress |
 | **8. Editable history (proposed)** | HS-3, then CV-6 and UI-3 | Not started |
 
 Hardware verification of the remaining seven profiles continues alongside these milestones as displays or community reports become available.
@@ -265,7 +263,7 @@ Hardware verification of the remaining seven profiles continues alongside these 
 | Risk | Response |
 | :--- | :--- |
 | The protocol comes from community documentation, and firmware may differ. | Safe Literal compression by default, Tag Inspector, and hardware reports |
-| Seven of eight profiles are not physically verified. | State verification status clearly; prioritize G-7 and G-10 |
+| Seven of eight profiles are not physically verified. | State verification status clearly; an unrecognized display gets a warning before writing, and each display can be turned 180° |
 | Phone movement or a weak antenna position interrupts writes. | Alignment guidance, polling recovery, and clear errors |
 | Android may restrict background launches or change printing behavior. | Notification fallback; test handoff on each new Android version |
 | Android Developer Verification may add steps to sideloading from 2027. | Installation guidance in the [README](README.md) |

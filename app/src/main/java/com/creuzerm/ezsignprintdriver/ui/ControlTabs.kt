@@ -67,6 +67,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.creuzerm.ezsignprintdriver.data.BadgeCalibration
+import com.creuzerm.ezsignprintdriver.data.CalibrationStore
 import com.creuzerm.ezsignprintdriver.data.SignHistoryEntry
 import com.creuzerm.ezsignprintdriver.protocol.BannerPosition
 import com.creuzerm.ezsignprintdriver.protocol.CompressionMode
@@ -537,7 +538,10 @@ private fun BadgeCalibrationCard(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 FilterChip(
                     selected = cal.flipHOverride == true,
                     onClick = { onSave(cal.copy(flipHOverride = !(cal.flipHOverride ?: false))) },
@@ -547,6 +551,11 @@ private fun BadgeCalibrationCard(
                     selected = cal.flipVOverride == true,
                     onClick = { onSave(cal.copy(flipVOverride = !(cal.flipVOverride ?: false))) },
                     label = { Text("Flip V") }
+                )
+                FilterChip(
+                    selected = ((cal.extraRotate90 % 360) + 360) % 360 == 180,
+                    onClick = { onSave(cal.copy(extraRotate90 = CalibrationStore.toggledRotation(cal.extraRotate90))) },
+                    label = { Text("Rotate 180°") }
                 )
                 FilterChip(
                     selected = cal.compressionMode == CompressionMode.LZO1X_1_FAST,

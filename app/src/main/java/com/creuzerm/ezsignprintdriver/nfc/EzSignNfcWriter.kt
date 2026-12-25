@@ -29,6 +29,9 @@ sealed class ResolvedNfcJob {
     ) : ResolvedNfcJob()
 
     data class Mismatch(val deviceInfo: EzSignDeviceInfo) : ResolvedNfcJob()
+
+    /** The display's size could not be confirmed; nothing is written until the user says to go ahead (G-7). */
+    data class Unrecognized(val deviceInfo: EzSignDeviceInfo?) : ResolvedNfcJob()
 }
 
 /** The display never confirmed that its refresh finished, so the write must not be reported as a success. */
@@ -62,6 +65,7 @@ class EzSignNfcWriter(private val context: Context) {
     interface WriteCallback {
         fun onStatus(stage: String, percent: Int, deviceInfo: EzSignDeviceInfo? = null)
         fun onMismatch(deviceInfo: EzSignDeviceInfo)
+        fun onUnrecognized(deviceInfo: EzSignDeviceInfo?)
         fun onSuccess(elapsedSeconds: Int, deviceInfo: EzSignDeviceInfo?)
         fun onError(error: String)
     }
@@ -182,6 +186,12 @@ class EzSignNfcWriter(private val context: Context) {
                 if (resolved is ResolvedNfcJob.Mismatch) {
                     withContext(Dispatchers.Main) {
                         callback.onMismatch(resolved.deviceInfo)
+                    }
+                    return@launch
+                }
+                if (resolved is ResolvedNfcJob.Unrecognized) {
+                    withContext(Dispatchers.Main) {
+                        callback.onUnrecognized(resolved.deviceInfo)
                     }
                     return@launch
                 }

@@ -43,6 +43,7 @@ fun NfcModalDialog(
     isNfcEnabled: Boolean,
     onOpenNfcSettings: () -> Unit,
     onAutoRefit: (NfcModalState.MismatchPrompt) -> Unit,
+    onConfirmUnknownDisplay: (NfcModalState.UnknownDisplayPrompt) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     if (modal is NfcModalState.Hidden) return
@@ -56,7 +57,7 @@ fun NfcModalDialog(
             when (modal) {
                 is NfcModalState.Success -> Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF16A34A), modifier = Modifier.size(36.dp))
                 is NfcModalState.Error -> Icon(Icons.Default.ErrorOutline, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(36.dp))
-                is NfcModalState.MismatchPrompt -> Icon(Icons.Default.WarningAmber, null, tint = Color(0xFFD97706), modifier = Modifier.size(36.dp))
+                is NfcModalState.MismatchPrompt, is NfcModalState.UnknownDisplayPrompt -> Icon(Icons.Default.WarningAmber, null, tint = Color(0xFFD97706), modifier = Modifier.size(36.dp))
                 else -> Icon(Icons.Default.Nfc, null, tint = Color(0xFFD97706), modifier = Modifier.size(36.dp))
             }
         },
@@ -66,6 +67,7 @@ fun NfcModalDialog(
                     is NfcModalState.WaitingForTag -> "Tap & Hold EZ-Sign"
                     is NfcModalState.Writing -> "Writing to E-Paper"
                     is NfcModalState.MismatchPrompt -> "Display Mismatch Detected"
+                    is NfcModalState.UnknownDisplayPrompt -> "Display Not Recognized"
                     is NfcModalState.Success -> "E-Paper Updated!"
                     is NfcModalState.Error -> if (modal.source == NfcErrorSource.INSPECT) "Tag Read Failed" else "NFC Transfer Failed"
                     is NfcModalState.InspectWaiting -> "Tap Tag to Inspect"
@@ -111,6 +113,12 @@ fun NfcModalDialog(
                                 }
                             )
                         }
+                        is NfcModalState.UnknownDisplayPrompt -> {
+                            val reported = modal.detected?.let { "It reported ${it.reportedWidth}×${it.reportedHeight} (${it.bpp}bpp), which matches no known size." }
+                                ?: "Its size could not be read."
+                            Text("This display wasn't recognized. $reported")
+                            Text("You can write it as ${modal.current.displayName} anyway. If that's the wrong size, the picture may look broken; you can write again with the right size.")
+                        }
                         is NfcModalState.Success -> {
                             Text("Completed in ${modal.elapsedSeconds} seconds.")
                             modal.deviceInfo?.let { info ->
@@ -148,6 +156,9 @@ fun NfcModalDialog(
                 modal is NfcModalState.MismatchPrompt -> {
                     Button(onClick = { onAutoRefit(modal) }) { Text("Auto-Refit & Retry") }
                 }
+                modal is NfcModalState.UnknownDisplayPrompt -> {
+                    Button(onClick = { onConfirmUnknownDisplay(modal) }) { Text("Write Anyway") }
+                }
                 modal is NfcModalState.Writing -> Unit
                 else -> {
                     Button(onClick = onDismiss) { Text("Done") }
@@ -159,7 +170,7 @@ fun NfcModalDialog(
                 is NfcModalState.Writing -> {
                     TextButton(onClick = onDismiss) { Text("Cancel Transfer") }
                 }
-                is NfcModalState.MismatchPrompt -> {
+                is NfcModalState.MismatchPrompt, is NfcModalState.UnknownDisplayPrompt -> {
                     OutlinedButton(onClick = onDismiss) { Text("Cancel") }
                 }
                 else -> Unit

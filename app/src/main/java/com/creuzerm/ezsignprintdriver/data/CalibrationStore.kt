@@ -66,6 +66,12 @@ class CalibrationStore(context: Context) {
             else list.toMutableList().also { it[index] = calibration }
         }
 
+        /**
+         * The rotation after tapping "Rotate 180°" for a display mounted upside down (G-10): 180 turns off to 0, anything
+         * else becomes 180. Quarter turns are left out because they would crop non-square displays.
+         */
+        fun toggledRotation(current: Int): Int = if (((current % 360) + 360) % 360 == 180) 0 else 180
+
         /** A stored compression name, or the safe default when it is missing or unknown. */
         fun parseCompression(raw: String?): CompressionMode =
             raw?.let { name -> CompressionMode.entries.firstOrNull { it.name == name } } ?: CompressionMode.LITERAL_ONLY
