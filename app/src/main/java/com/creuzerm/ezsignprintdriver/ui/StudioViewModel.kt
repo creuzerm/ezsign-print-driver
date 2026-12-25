@@ -18,6 +18,7 @@ import com.creuzerm.ezsignprintdriver.nfc.EzSignNfcWriter
 import com.creuzerm.ezsignprintdriver.nfc.ResolvedNfcJob
 import com.creuzerm.ezsignprintdriver.printservice.ActivePrintJobInfo
 import com.creuzerm.ezsignprintdriver.printservice.PrintJobBridge
+import com.creuzerm.ezsignprintdriver.printservice.dismissHandoffNotification
 import com.creuzerm.ezsignprintdriver.protocol.ColorAdjustments
 import com.creuzerm.ezsignprintdriver.protocol.CompressionMode
 import com.creuzerm.ezsignprintdriver.protocol.EzSignColorMode
@@ -84,6 +85,55 @@ fun tagTapActionFor(modal: NfcModalState): TagTapAction = when (modal) {
     }
     is NfcModalState.Writing, is NfcModalState.MismatchPrompt, is NfcModalState.Success -> TagTapAction.IGNORE
 }
+
+/**
+ * Tracks the one passive (Tap-to-Read) read in flight. A write, an inspection or a cancel stops that read without
+ * calling it back, so [abandon] clears it; otherwise Tap-to-Read stayed "busy" until the app restarted (G-14).
+ */
+class PassiveReadGate(private val cooldownMs: Long = 2000L) {
+    private var current = 0
+    private var reading = false
+    private var lastFinishedMs = Long.MIN_VALUE / 2
+
+    /** A token for a new read, or null while one is running or just finished. */
+    @Synchronized
+    fun tryStart(nowMs: Long): Int? {
+        if (reading || nowMs - lastFinishedMs < cooldownMs) return null
+        reading = true
+        return ++current
+    }
+
+    /** True when [token] is still the current read, so its result should be shown. */
+    @Synchronized
+    fun finish(token: Int, nowMs: Long): Boolean {
+        if (token != current || !reading) return false
+        reading = false
+        lastFinishedMs = nowMs
+        return true
+    }
+
+    /** Ends any read in flight; its late result, if any, is then ignored. */
+    @Synchronized
+    fun abandon() {
+        if (reading) current++
+        reading = false
+    }
+
+    @get:Synchronized
+    val isReading: Boolean get() = reading
+}
+
+/**
+ * True only when a write sends the print job's own document: not a re-flash of a saved sign and not another design
+ * the user switched to. Otherwise a print could be marked done when it never reached a display (G-5).
+ */
+fun writeBelongsToPrintJob(
+    job: ActivePrintJobInfo?,
+    isReFlash: Boolean,
+    sourceMode: SourceMode,
+    sourcePdfFile: File?
+): Boolean = job != null && !isReFlash && sourceMode == SourceMode.PDF &&
+    sourcePdfFile != null && sourcePdfFile.absolutePath == job.pdfFile.absolutePath
 
 sealed class PassiveReadBanner {
     data object Hidden : PassiveReadBanner()
@@ -156,18 +206,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     private val _uiState = MutableStateFlow(
         StudioUiState(
             history = historyStore.loadAll(),
-            calibrations = calibrationStore.loadAll()
+            calibrations = calibrationStore.loadAll(),
+            defaultCompressionMode = calibrationStore.loadDefaultCompression()
         )
     )
     val uiState: StateFlow<StudioUiState> = _uiState.asStateFlow()
 
     private var renderJob: Job? = null
 
-    @Volatile
-    private var isPassiveReading = false
-
-    @Volatile
-    private var lastPassiveReadFinishedMs = 0L
+    private val passiveRead = PassiveReadGate()
 
     init {
         viewModelScope.launch {
@@ -383,6 +430,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setDefaultCompressionMode(mode: CompressionMode) {
         _uiState.update { it.copy(defaultCompressionMode = mode) }
+        calibrationStore.saveDefaultCompression(mode)
     }
 
     /** Another app handed over a file the app must not open (see `IncomingUriPolicy`). */
@@ -511,6 +559,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun cancelActivePrintJob() {
         PrintJobBridge.cancelCurrentJob()
+        dismissHandoffNotification(ctx)
         _uiState.update { it.copy(activePrintJob = null) }
     }
 
@@ -563,7 +612,17 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    /** Stops waiting on a passive read that a write, inspection or cancel is about to cut off. */
+    private fun abandonPassiveRead() {
+        if (!passiveRead.isReading) return
+        passiveRead.abandon()
+        _uiState.update {
+            if (it.passiveReadBanner is PassiveReadBanner.Reading) it.copy(passiveReadBanner = PassiveReadBanner.Hidden) else it
+        }
+    }
+
     fun dismissNfcModal() {
+        abandonPassiveRead()
         nfcWriter.cancel()
         _uiState.update { it.copy(nfcModal = NfcModalState.Hidden, reFlashPayload = null) }
     }
@@ -600,14 +659,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun onTagDiscovered(tag: Tag) {
         when (tagTapActionFor(_uiState.value.nfcModal)) {
             TagTapAction.PASSIVE_READ -> {
-                val now = System.currentTimeMillis()
-                if (isPassiveReading || (now - lastPassiveReadFinishedMs) < 2000L) return
-                isPassiveReading = true
+                val token = passiveRead.tryStart(System.currentTimeMillis()) ?: return
                 _uiState.update { it.copy(passiveReadBanner = PassiveReadBanner.Reading) }
                 nfcWriter.inspectTag(tag, object : EzSignNfcWriter.InspectCallback {
                     override fun onInspected(info: EzSignDeviceInfo) {
-                        isPassiveReading = false
-                        lastPassiveReadFinishedMs = System.currentTimeMillis()
+                        if (!passiveRead.finish(token, System.currentTimeMillis())) return
                         ensureCalibrationRegistered(info)
                         val prevModel = _uiState.value.targetModel
                         val matched = info.matchedModel
@@ -624,8 +680,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     }
 
                     override fun onError(error: String) {
-                        isPassiveReading = false
-                        lastPassiveReadFinishedMs = System.currentTimeMillis()
+                        if (!passiveRead.finish(token, System.currentTimeMillis())) return
                         _uiState.update {
                             it.copy(passiveReadBanner = PassiveReadBanner.Error(error))
                         }
@@ -633,6 +688,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 })
             }
             TagTapAction.INSPECT -> {
+                abandonPassiveRead()
                 nfcWriter.inspectTag(tag, object : EzSignNfcWriter.InspectCallback {
                     override fun onInspected(info: EzSignDeviceInfo) {
                         ensureCalibrationRegistered(info)
@@ -644,7 +700,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 })
             }
-            TagTapAction.WRITE -> executeNfcWrite(tag)
+            TagTapAction.WRITE -> {
+                abandonPassiveRead()
+                executeNfcWrite(tag)
+            }
             TagTapAction.IGNORE -> Unit
         }
     }
@@ -658,6 +717,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val logicalH = reFlash?.entry?.logicalHeight ?: snapshot.composed?.logicalHeight ?: return
         val isPortrait = reFlash?.entry?.canvasIsPortrait ?: snapshot.canvasIsPortrait
         val previewBmp = if (reFlash != null) historyStore.loadThumbnail(reFlash.entry.id) else snapshot.composed?.ditheredPreviewBitmap
+        val forPrintJob = writeBelongsToPrintJob(snapshot.activePrintJob, reFlash != null, snapshot.sourceMode, snapshot.pdfFile)
 
         nfcWriter.writePrepared(
             tag = tag,
@@ -722,7 +782,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             },
             callback = object : EzSignNfcWriter.WriteCallback {
                 override fun onStatus(stage: String, percent: Int, deviceInfo: EzSignDeviceInfo?) {
-                    PrintJobBridge.updateProgress(percent / 100f)
+                    if (forPrintJob) PrintJobBridge.updateProgress(percent / 100f)
                     _uiState.update { it.copy(nfcModal = NfcModalState.Writing(stage, percent, deviceInfo)) }
                 }
 
@@ -731,8 +791,9 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 }
 
                 override fun onSuccess(elapsedSeconds: Int, deviceInfo: EzSignDeviceInfo?) {
-                    if (snapshot.activePrintJob != null) {
+                    if (forPrintJob) {
                         PrintJobBridge.completeCurrentJob()
+                        dismissHandoffNotification(ctx)
                     }
                     if (reFlash == null && previewBmp != null) {
                         val id = "sign_${System.currentTimeMillis()}"
@@ -799,7 +860,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun saveCalibration(calibration: BadgeCalibration) {
-        val updated = calibrationStore.upsert(calibration)
+        val updated = calibrationStore.updateInPlace(calibration)
         _uiState.update { it.copy(calibrations = updated) }
     }
 

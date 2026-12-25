@@ -118,7 +118,7 @@ Refresh times exclude upload time. A profile counts as verified when a hardware 
 | :--- | :--- | :--- | :--- |
 | **IN-1** | **System printer.** Offers one printer with all four display sizes, zero margins, and color or monochrome. The chosen size and color select the matching Studio profile. | P0 | Shipped |
 | **IN-2** | **Print handoff.** A queued job opens the Studio directly or through a notification. Its banner stays visible until the job completes or is cancelled; a new job replaces the previous one. | P0 | Shipped |
-| **IN-3** | **Print job lifecycle.** Progress is reported during the write. Only a successful write of that job's content completes it; cancelling ends it and deletes the buffered PDF. | P0 | Partial ([G-5](#8-known-gaps)) |
+| **IN-3** | **Print job lifecycle.** Progress is reported during the write. Only a successful write of that job's content completes it; cancelling ends it and deletes the buffered PDF. | P0 | Shipped |
 | **IN-4** | **Share and open.** Accepts shared images, plain text, and PDFs, and opens image and PDF files. Only `content://` files from other apps are accepted; anything else is refused with a message. Rotating or folding does not import the item twice. | P0 | Shipped |
 | **IN-5** | **QR suggestion.** Shared links, `WIFI:`, and vCard text open as a QR Card that encodes **exactly the shared payload**, with one tap to use text instead. | P1 | Shipped |
 | **IN-6** | **PDF pages.** Multi-page documents show `Page X of N` with previous/next controls. | P0 | Shipped |
@@ -167,21 +167,21 @@ These controls apply to images and PDFs. Text and QR cards use direct palette co
 
 | ID | Requirement and acceptance criteria | Priority | Status |
 | :--- | :--- | :--- | :--- |
-| **NF-1** | **Tap-to-Read.** Reads and selects the matching profile without altering the display. Shows reading, detected, and error states, and offers **Write**. | P0 | Partial ([G-14](#8-known-gaps)) |
+| **NF-1** | **Tap-to-Read.** Reads and selects the matching profile without altering the display. Shows reading, detected, and error states, and offers **Write**. | P0 | Shipped |
 | **NF-2** | **Explicit write.** Pixels are never sent unless the user has pressed **Write** or **Flash**. | P0 | Shipped |
 | **NF-3** | **Mismatch protection.** Before sending pixels, the app compares the recognized size and color mode with the design. On mismatch it offers **Auto-Refit & Retry** or **Cancel**, and preserves the content being written. | P0 | Partial ([G-7](#8-known-gaps)) |
 | **NF-4** | **Guided transfer.** Shows alignment guidance, stage, block count, percentage, elapsed and expected refresh time, and **Cancel Transfer**. The screen stays on. | P0 | Shipped |
 | **NF-5** | **Trustworthy completion.** Success, haptic feedback, and history appear only after the display reports that its refresh is complete. A timeout is reported as an error. | P0 | Shipped |
 | **NF-6** | **Recovery.** Brief connection loss during refresh is retried without re-authenticating. After an error, the user can tap again to retry. | P0 | Shipped |
-| **NF-7** | **NFC unavailable.** If NFC is off, the write dialog links to NFC settings. If the device has no NFC, the app says so. | P1 | Partial ([G-8](#8-known-gaps)) |
-| **NF-8** | **Compression.** Safe Literal by default, with optional Fast LZO1X-1. The default applies to newly registered displays; each display can override it. | P1 | Partial ([G-9](#8-known-gaps)) |
+| **NF-7** | **NFC unavailable.** If NFC is off, the write dialog links to NFC settings. If the device has no NFC, the app says so. | P1 | Shipped |
+| **NF-8** | **Compression.** Safe Literal by default, with optional Fast LZO1X-1. The default applies to newly registered displays; each display can override it. | P1 | Shipped |
 
 ### 6.6 Calibration & Diagnostics
 
 | ID | Requirement and acceptance criteria | Priority | Status |
 | :--- | :--- | :--- | :--- |
 | **CA-1** | **Automatic registration.** Any successful tag read that returns a UID saves the display locally, keeping existing user settings. | P1 | Shipped |
-| **CA-2** | **Per-display settings.** Editable label, Flip H, Flip V, and compression, applied by UID on every write. Entries can be deleted. | P0 | Partial ([G-13](#8-known-gaps)) |
+| **CA-2** | **Per-display settings.** Editable label, Flip H, Flip V, and compression, applied by UID on every write. Entries can be deleted. | P0 | Shipped |
 | **CA-3** | **Per-display rotation.** The user can set a rotation offset. | P1 | Partial ([G-10](#8-known-gaps)) |
 | **CA-4** | **Test pattern.** Shows available pigment swatches, corner labels, an UP marker, and size/color information. | P0 | Shipped |
 | **CA-5** | **Tag Inspector.** Shows matched model, device name, UID, reported dimensions, color depth, orientation, and raw metadata without writing. | P1 | Shipped |
@@ -207,7 +207,7 @@ These controls apply to images and PDFs. Text and QR cards use direct palette co
 | **NR-2** | **Local data stays local.** Signs, Wi-Fi credentials shown in them, display UIDs, and labels do not leave the device unless the user exports them. | P0 | Shipped |
 | **NR-3** | **Minimal permissions.** Only `NFC`, `VIBRATE`, `WAKE_LOCK`, and, on Android 13+, `POST_NOTIFICATIONS`. The app remains usable if notifications are denied. | P0 | Shipped |
 | **NR-4** | **Performance.** Meets the preview target in section 3.1. Rendering runs off the main thread and slider updates are debounced. | P1 | Partial (not benchmarked) |
-| **NR-5** | **Accessibility (proposed).** All controls have TalkBack labels, color choices are named, touch targets are at least `48dp`, and text scaling does not hide actions. | P1 | Partial ([G-11](#8-known-gaps)) |
+| **NR-5** | **Accessibility (proposed).** All controls have TalkBack labels, color choices are named, touch targets are at least `48dp`, and text scaling does not hide actions. | P1 | Partial (colour swatches fixed; the rest not checked with TalkBack) |
 | **NR-6** | **Trusted releases.** Tagged releases are built and signed in GitHub Actions with a SHA-256 checksum and build provenance attestation. | P1 | Shipped |
 | **NR-7** | **Update path.** Release APKs use consistent signing and naming so users can update in place, including through Obtainium. | P1 | Shipped |
 
@@ -229,20 +229,15 @@ A requirement is done when its acceptance criteria pass, automated tests cover a
 
 Found by code review on 2026-12-24. They have not been reproduced on a device.
 
+G-5, G-8, G-9, G-11, G-13, G-14 and G-15 were fixed on 2026-12-25 and removed from this list: a re-flash or another design finishing the print job, a phone without NFC being told to turn NFC on, the default compression not being saved, small unnamed colour swatches, a label edit reordering the displays, Tap-to-Read getting stuck after a write, and the print notice staying after its job ended. Covered by `KnownGapsTest`, except the swatches and the notice; not tried on a phone.
+
 G-1 to G-4 and G-12 were fixed on 2026-12-24 and removed from this list: false success after a refresh timeout, placeholder data in shared Wi-Fi and contact QR codes, Auto-Refit replacing a saved sign, app data included in Android backup, and a failed inspection leading to a write. Automated tests cover all except the backup change. **None has been checked on a physical display or phone yet.**
 
 | ID | Gap | Impact | Priority |
 | :--- | :--- | :--- | :--- |
-| **G-5** | Any successful write completes the active print job, even a re-flash or unrelated design. | A document can be marked printed when it was not. | P1 |
 | **G-6** | QR codes use a one-module quiet zone; the QR standard calls for four. Codes that cannot be generated fail silently, and oversized codes are not checked for fit. | Some codes may be hard to scan, clipped, or missing. | P1 |
 | **G-7** | If the tag's size is not recognized or its metadata cannot be read, the write continues with the selected profile. | Pixels may be sent to an unsupported display without warning. | P1 |
-| **G-8** | The app detects missing NFC hardware but shows only the generic "NFC is turned off" message. | Misleading on sideloaded devices without NFC. | P2 |
-| **G-9** | The default compression choice is not saved between launches. | The user must set it again. | P2 |
 | **G-10** | A rotation offset is stored and applied, but there is no control to change it. | Displays that need rotation cannot be calibrated. | P1 |
-| **G-11** | Pigment swatches have no accessible names and are `30dp` wide. | Hard to use with TalkBack or limited dexterity. | P1 |
-| **G-13** | Editing a label moves that display to the top of the list, while the text cursor stays in place. | With two or more displays, further typing can change a different display's label. | P1 |
-| **G-14** | If a write or inspection interrupts a passive read, the app still considers the read in progress. | Tap-to-Read can stop working until the app restarts. | P1 |
-| **G-15** | The "Ready to Print" notification is not removed when its job completes or is cancelled in the Studio. | A finished job can still look pending. | P2 |
 
 ---
 
@@ -252,11 +247,11 @@ G-1 to G-4 and G-12 were fixed on 2026-12-24 and removed from this list: false s
 | :--- | :--- | :--- |
 | **1. Protocol foundation** | Display profiles, tag parsing, packing, compression, color engine, unit tests | Done |
 | **2. Studio and NFC writing** | Adaptive UI, Share and Open With, editing, preview, NFC writer | Done |
-| **3. System printing** | Print service, Studio handoff, job progress | Done, except G-5 |
+| **3. System printing** | Print service, Studio handoff, job progress | Done |
 | **4. Signs and calibration** | QR, overlays, cleanup, history, calibration, test pattern, fast compression | Done, except HS-3 and gaps above |
 | **5. Presets and distribution** | Quick Presets, UI tests, attested releases, Obtainium support | Done |
-| **6. Trust and correctness (proposed next)** | G-1 to G-4 and G-12 (fixed, hardware check pending); G-5 to G-7, G-13, G-14 | In progress |
-| **7. Calibration and accessibility (proposed)** | G-8 to G-11, G-15, QR scan and performance baselines | Not started |
+| **6. Trust and correctness (proposed next)** | G-1 to G-5, G-12 to G-14 (fixed, hardware check pending); G-6, G-7 | In progress |
+| **7. Calibration and accessibility (proposed)** | G-8, G-9, G-11, G-15 (fixed, hardware check pending); G-10, QR scan and performance baselines | In progress |
 | **8. Editable history (proposed)** | HS-3, then CV-6 and UI-3 | Not started |
 
 Hardware verification of the remaining seven profiles continues alongside these milestones as displays or community reports become available.

@@ -38,6 +38,20 @@ class CalibrationStore(context: Context) {
         return updated
     }
 
+    /** The compression used for displays without their own setting; kept between launches (G-9). */
+    fun loadDefaultCompression(): CompressionMode = parseCompression(prefs.getString("default_compression", null))
+
+    fun saveDefaultCompression(mode: CompressionMode) {
+        prefs.edit().putString("default_compression", mode.name).apply()
+    }
+
+    /** Saves an edit where the display already sits in the list, so typing a label never reorders it (G-13). */
+    fun updateInPlace(calibration: BadgeCalibration): List<BadgeCalibration> {
+        val updated = replaceInPlace(loadAll(), calibration)
+        prefs.edit().putString("badges_json", toJson(updated)).apply()
+        return updated
+    }
+
     fun delete(uidHex: String): List<BadgeCalibration> {
         val updated = loadAll().filterNot { it.uidHex.equals(uidHex, ignoreCase = true) }
         prefs.edit().putString("badges_json", toJson(updated)).apply()
@@ -45,6 +59,17 @@ class CalibrationStore(context: Context) {
     }
 
     companion object {
+        /** [calibration] replaces the entry with its UID where it stands; a new UID goes first. */
+        fun replaceInPlace(list: List<BadgeCalibration>, calibration: BadgeCalibration): List<BadgeCalibration> {
+            val index = list.indexOfFirst { it.uidHex.equals(calibration.uidHex, ignoreCase = true) }
+            return if (index < 0) listOf(calibration) + list
+            else list.toMutableList().also { it[index] = calibration }
+        }
+
+        /** A stored compression name, or the safe default when it is missing or unknown. */
+        fun parseCompression(raw: String?): CompressionMode =
+            raw?.let { name -> CompressionMode.entries.firstOrNull { it.name == name } } ?: CompressionMode.LITERAL_ONLY
+
         fun toJson(list: List<BadgeCalibration>): String {
             val arr = JSONArray()
             for (b in list) {

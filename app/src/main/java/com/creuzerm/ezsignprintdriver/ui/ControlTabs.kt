@@ -3,7 +3,6 @@ package com.creuzerm.ezsignprintdriver.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -52,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,6 +61,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.creuzerm.ezsignprintdriver.data.BadgeCalibration
@@ -474,11 +478,14 @@ fun HistoryAndBadgesTab(
             )
         } else {
             state.calibrations.forEach { cal ->
-                BadgeCalibrationCard(
-                    cal = cal,
-                    onSave = { viewModel.saveCalibration(it) },
-                    onDelete = { viewModel.deleteCalibration(cal.uidHex) }
-                )
+                // Keyed by UID, so each card keeps its own text field state if the list changes.
+                key(cal.uidHex) {
+                    BadgeCalibrationCard(
+                        cal = cal,
+                        onSave = { viewModel.saveCalibration(it) },
+                        onDelete = { viewModel.deleteCalibration(cal.uidHex) }
+                    )
+                }
             }
         }
 
@@ -808,18 +815,31 @@ private fun PigmentPickerRow(
         Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(100.dp))
         options.forEach { pigment ->
             val isSelected = selected == pigment
+            // A 48dp touch target with a spoken name and selected state for TalkBack (G-11).
             Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(30.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
-                    .background(Color(pigment.argb))
-                    .border(
-                        width = if (isSelected) 3.dp else 1.dp,
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Gray,
-                        shape = CircleShape
+                    .selectable(
+                        selected = isSelected,
+                        role = Role.RadioButton,
+                        onClick = { onSelect(pigment) }
                     )
-                    .clickable { onSelect(pigment) }
-            )
+                    .semantics { contentDescription = "$label ${pigment.label}" }
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(Color(pigment.argb))
+                        .border(
+                            width = if (isSelected) 3.dp else 1.dp,
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Gray,
+                            shape = CircleShape
+                        )
+                )
+            }
         }
     }
 }
